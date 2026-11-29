@@ -35090,6 +35090,68 @@ try{ if(typeof EQUIP!=='undefined'){ EQUIP.items.daga_ocaso={slot:'accesorio',ki
 // textos del dormitorio (POSADAS.restOpen con LINES.posada.bastion)
 try{ if(typeof LINES!=='undefined'){ LINES.posada=LINES.posada||{}; LINES.posada.bastion={nombre:'Dormitorios del Bastión',saludo:[[null,'Las camas son de paja nueva. Alguien dejó una manta doblada en cada una.']],again:[[null,'Los dormitorios del Bastión huelen a humo y a pan.']],
   descanso:[[null,'El Bastión cruje despacio. Afuera, el pantano respira.']],salon:[],despedida:[],menu:{dormirGratis:'Descansar',grupo:'Grupo',guardar:'Guardar',salir:'Salir'}}; } }catch(e){}
+/* ---------- v54 · obras maestras de la herrería, encargos de los Caps. 8 y 9 y charlas del patio ---------- */
+// arma maestra de cada uno: [nombre, descripción]. Las stats salen del arma inicial (BAS: escala al nivel 4).
+BASD.maestras={ ilian:['Arco del cuervo gris','Tejo negro plegable, con la cuerda de la lira de su madre.'],ilian2:['Dagas de vuelo bajo','Hojas cortas y livianas. Se sacan sin que nadie lo note.'],
+  nach:['Don Pico, el templado','El mismo Don Pico, con filo nuevo. Nach se negó a cambiarle el nombre.'],maela:['Alabarda de la llanura','Asta de fresno de Iskarra y una moharra que corta el viento.'],
+  severo:['Cetro sin balanza','Le sacaron los platillos. Ahora pesa lo justo.'],lina:['Espada de Molle','Corta y honesta, como la gente de Molle.'],simona:['Collar del cuervo','Cuero doble con una placa del cuervo. Simona lo luce.'],
+  dov:['Ballesta «Cabezadura»','Dov la llama así porque no se traba nunca. Como él.'],ysa:['Laúd de las tres ferias','Cada feria le dejó una cuerda. Suena a plaza llena.'],bram:['Martillo del yunque de Hollin','Forjado en el yunque que Bram trajo a cuestas desde Hollin.'],
+  tessa:['Arco de fresno de Hollin','Fresno del bosque de casa. Tessa dice que todavía huele a lluvia.'],odo:['Maza de la campana','Bronce de una campana rota, fundido de nuevo.'],zarpa:['Dagas «Garra y media»','Una es más larga que la otra. Zarpa no explica por qué.'],
+  gaspar:['Frascos de precio de amigo','Explotan mejor. Cuestan más. Gaspar dice que es lo mismo.'],agnes:['Guanteletes «Última ronda»','Para cuando la taberna cierra y alguien no quiere irse.'],darra:['Fusil-espada de placas nuevas','El éter corre limpio por el cañón. El brazo de Darra ya no se queja.'],
+  mirena:['Arco recurvo del juncal hondo','Madera curada en agua de pantano. No se hincha nunca.'],teo:['Ballesta de nivel y plomada','Teo le agregó una plomada. Dice que así no erra ni un dedo.'],kett:['Puños K-7 templados','Bronce reforzado. Las luces del pecho de Kett parpadean contentas.'],
+  lamar:['La Viuda, afinada','Por fin afinada. Lamar no sabe si le gusta más así.'],casimir:['Estoque del foco rojo','El cristal del foco ahora arde por dentro, sin quemar la mano.'],ewald:['Espada de la piedra de moler','Templada al lado del molino nuevo. Sale con harina en el filo.'],
+  hedda:['Bastón de ruda florecida','La ruda seca volvió a florecer. Hedda dice que es una buena señal.'],rocio:['Las Mellizas de oro','Nudilleras con un baño de oro. «Para que brillen cuando pegan», dice Rocío.'],nilo:['Hacha de mango largo','Más mango, más palanca, más silencio después.'],
+  ismena:['Astrolabio de la última lumbre','Las agujas apuntan a donde va a haber fuego.'],elowen:['Lanza del estandarte libre','El estandarte ya no tiene escudo de nadie. Solo el viento.'],clemence:['Maza de la capilla en pie','Hecha con las rejas de la capilla que no se quemó.'],
+  faelan:['Arco de madera que recuerda','Madera viva de Sylvaren. Tiembla antes de que pase algo.'],merith:['Arco de los cuarenta años','Merith lo encordó despacio, contando.'],holgar:['Martillo de sal y trueno','La cabeza lleva una carga de sal. Holgar sonríe cuando pega.'],
+  ansel:['Lanza y pavés del recuento','El pavés tiene un ábaco nuevo, de hueso blanco.'],wenna:['Piqueta de la torre alta','Entra en la piedra como en manteca. Wenna ya mira la torre del cuervo.'],garmo:['Cuchillo del rastro rojo','La hoja sigue el olor de la sangre. Garmo no lo dice en la mesa.'],
+  hoskel:['Garrote de raíz de Hirka','Raíz de un árbol de la llanura de Hirka, dura como hueso.'],yenna:['Vara de las cuatro estaciones','Cada nudo es una estación. Florece cuando Yenna se enoja.'],noko:['Machete de la nasa grande','Corta juncos, cuerdas y malas ideas.'],
+  tilo:['Grimorio de humo negro','Las páginas se escriben solas cuando nadie mira.'],gualterio:['Espada del inventario','Lleva grabado el número de cada arma del Bastión. Gualterio sabe cuál falta.'],kiri:['Arco del correo veloz','Liviano como una pluma. Las flechas llegan antes que el halcón.'],
+  erevan:['Bastón del fresno que canta','El nido sigue en la punta. Ahora canta.'],bataar:['Lanza de las cintas del clan','Una cinta por cada jinete del clan. Faltan algunas.'] };
+// encargos nuevos (Caps. 8 y 9)
+BASD.enc.push(
+  {id:'campana_muda',n:'La campana muda',cap:[8,9],dur:2,size:2,lvl:20,tags:['sigilo','fuerza'],de:'Los campaneros de Tresmolinos',
+    pedido:'La campana del templo dejó de sonar. Dicen que algo la tapa desde adentro.',
+    comp:'En el campanario hay cajones con la rosa grabada: contrabando de la Rosa, escondido donde nadie mira.',
+    op:[{label:'Avisar a los barones',txt:'Los barones mandaron gente y se llevaron los cajones. Uno de ellos mandó decir: «El Bastión nos debe una y nosotros le debemos dos».',premio:{noticia:'campana_barones',oro:150}},
+        {label:'Quedarse con el contrabando',txt:'Bajaron los cajones de noche. Adentro había vendas, pólvora de éter y frascos sin etiqueta.',premio:{items:{pocion_mayor:2,bomba_eter:2},mats:{eter:2}}}],
+    fin:'La campana de Tresmolinos volvió a sonar.'},
+  {id:'desertores',n:'Seis espadas sin bandera',cap:[8,9],dur:2,size:2,lvl:20,tags:['trato'],de:'Un sargento de la Rosa',
+    pedido:'Un sargento de la Rosa quiere dejar la Orden con seis hombres. Pide hablar con alguien del Cuervo, lejos de todo.',
+    comp:'El sargento trae un mapa de los puestos de la Rosa en el vado. Pide refugio a cambio. Sus hombres miran el suelo.',
+    op:[{label:'Darles refugio en el Bastión',txt:'Los seis llegaron de noche, sin insignias. Al otro día ya estaban levantando el cuartel.',premio:{obra:'cuartel',noticia:'desertores'}},
+        {label:'Pagarles el camino al sur (150)',cost:150,txt:'Se fueron al sur con la bolsa y el mapa quedó en la mesa de mando.',premio:{noticia:'desertores_sur',mats:{hierro:2}}}],
+    fin:'Hay seis espadas menos en la Rosa.'},
+  {id:'pan_castel',n:'Pan para Castel Brenn',cap:[9,9],dur:2,size:2,lvl:22,tags:['trato','fuerza'],de:'Una panadera de Castel Brenn',
+    pedido:'En Castel Brenn el pan vale lo que una espada. Hace falta harina, y alguien que la lleve sin que la roben.',
+    comp:'Llegan con la harina a la plaza. Un mercader ofrece pagarla tres veces su precio. La panadera mira desde la puerta.',
+    op:[{label:'Venderla al mercader',txt:'El mercader pagó y se fue rápido. La panadera cerró la puerta.',premio:{oro:520}},
+        {label:'Dársela a la panadera',txt:'Esa noche hubo pan en toda la calle. Al otro día, alguien pintó un cuervo en la pared del horno.',premio:{noticia:'pan_castel',items:{tonico:3},oro:80}}],
+    fin:'Castel Brenn se acuerda de quién trajo el pan.'},
+  {id:'cantera_nieve',n:'La cantera bajo la nieve',cap:[9,9],dur:3,size:3,lvl:23,tags:['fuerza','caza'],de:'Unos mineros de Valkhar',
+    pedido:'Una avalancha tapó la boca de una cantera con cuatro mineros adentro. Los de Valkhar dicen que no hay nada que hacer.',
+    comp:'Se oyen golpes del otro lado de la nieve. Sacarlos lleva un día entero de pala, y la nieve sigue cayendo.',
+    op:[{label:'Cavar hasta sacarlos (Fuerza)',req:'fuerza',txt:'Los sacaron al amanecer, los cuatro. Les regalaron el hierro que habían juntado antes de quedar atrapados.',premio:{mats:{hierro:6},noticia:'cantera'}},
+        {label:'Marcar el lugar y pedir ayuda',txt:'Marcaron la boca con una lanza y avisaron en el pueblo. A la vuelta no se supo más.',premio:{mats:{hierro:2}}}],
+    fin:'En Valkhar se cuenta que unos del sur cavaron toda la noche.'});
+Object.assign(BASD.noticiasClave,{campana_barones:'Los barones de Brenmoor encontraron contrabando de la Rosa en Tresmolinos. Ahora miran a Varek con otra cara.',
+  desertores:'Seis desertores de la Rosa duermen en el cuartel del Bastión. Maela todavía no les da la espalda.',desertores_sur:'Seis desertores de la Rosa cruzaron el vado hacia el sur. El mapa que dejaron está lleno de cruces.',
+  pan_castel:'En Castel Brenn pintaron un cuervo en la pared de un horno. Los soldados de Valkhar lo dejaron.',cantera:'Los mineros de Valkhar mandaron un cuero curtido con cuatro nombres cosidos. «Por si algún día hace falta.»'});
+// charlas del patio: [id, reparto (todos tienen que estar), capítulo mínimo, líneas [quién, texto, expr]]
+BASD.escenas=[
+  ['forja_rivales',['dov','bram'],6,[['dov','Ese fuelle sopla torcido.','a'],['bram','Sopla como sopló siempre en Hollin.','n'],['dov','Entonces en Hollin soplaba torcido.','m'],['bram','…Pasame la tenaza, enano.','h']]],
+  ['cuentas_cocina',['agnes','gaspar'],6,[['gaspar','Tres bolsas de sal, dos de harina y una de… ¿esto qué es?','o'],['agnes','Lo que sobró de la feria. No preguntes.','m'],['gaspar','Si no pregunto, no lo puedo cobrar.','t'],['agnes','Por eso mismo.','h']]],
+  ['kett_olaf',['kett','ilian'],6,[[null,'Kett sigue a Olaf por todo el patio, un paso atrás, como un guardaespaldas de bronce.',''],['ilian','Olaf, dejalo en paz.','m'],[null,'Olaf se sienta. Kett también. Las luces del pecho se le apagan una por una.',''],['ilian','…Bueno. Ya son dos.','h']]],
+  ['laud_gaita',['ysa','lamar'],6,[['ysa','Si la Viuda baja medio tono, la sigo con el laúd.','n'],['lamar','La Viuda no baja nada. Sube y sube hasta que alguien llora.','a'],['ysa','Entonces lloramos en Re.','h']]],
+  ['contrato_regente',['casimir','severo'],6,[['casimir','El Regente pagaba bien. Para matar a un mercenario, pagaba demasiado bien.','t'],['severo','Porque no pagaba por un mercenario. Pagaba por lo que ese mercenario puede leer.','n'],['casimir','…No me gusta cuando hablás claro.','a']]],
+  ['llanura_boda',['maela','elowen'],7,[['elowen','En la corte decían que una princesa se casa por el reino.','s'],['maela','En Iskarra una se casa con quien la vence con la lanza.','m'],['elowen','¿Y si nadie te vence?','o'],['maela','Entonces una se queda con la lanza. No es mal trato.','h']]],
+  ['baile_cuervo',['rocio','ilian'],7,[['rocio','Che, cuervo. ¿Bailás o solo caminás con cara de mapa?','m'],['ilian','Camino con cara de mapa.','t'],['rocio','Una lástima. Yo bailo con cara de pelea.','h']]],
+  ['medir_volar',['teo','holgar'],7,[['teo','Esta muralla tiene doce varas de alto y cuatro de ancho.','n'],['holgar','Con tres cargas de sal la dejo en dos de alto.','h'],['teo','No la medí para eso.','a'],['holgar','Yo tampoco la miré para otra cosa.','m']]],
+  ['comercio_robo',['gaspar','zarpa'],6,[['zarpa','¿Cuál es la diferencia entre lo que hacés vos y lo que hago yo?','m'],['gaspar','Yo dejo un recibo.','n'],['zarpa','Yo también. A veces dejo una pluma.','h']]],
+  ['curar_dos',['hedda','clemence'],7,[['clemence','Rezo antes de curar. Ayuda.','n'],['hedda','Yo me lavo las manos antes de curar. Ayuda más.','m'],['clemence','…¿Puedo hacer las dos cosas?','o'],['hedda','Las dos, y en ese orden.','h']]],
+  ['cuarenta_anios',['faelan','merith'],7,[['merith','Cuarenta años, Faelan. Los conté todos.','s'],['faelan','En Sylvaren no se cuentan los años. Se cuentan las promesas.','n'],['merith','Entonces te debo una.','t'],['faelan','Me debés una flecha bien tirada. Empezá por ahí.','m']]],
+  ['halcon_estepa',['kiri','bataar'],9,[['bataar','En la estepa, un halcón vale lo que tres caballos.','n'],['kiri','El mío vale lo que tres cartas que llegan a tiempo.','m'],['bataar','Entonces vale más.','h']]],
+  ['hermanos_patio',['nach','ilian'],7,[['nach','¿Te acordás cuando dormíamos en un carro y decíamos que algún día íbamos a tener paredes?','h'],['ilian','Me acuerdo que vos decías eso. Yo decía que las paredes se caen.','m'],['nach','Bueno. Estas no se cayeron.','d'],['ilian','Todavía.','t']]],
+  ['simona_patio',['simona','nach'],6,[[null,'Simona trae un hueso enorme y lo deja a los pies de Nach.',''],['nach','¿De dónde sacaste esto?','o'],[null,'Desde la cocina se oye a Agnes gritar.',''],['nach','…Corré, Simona. Corré.','h']]]];
 /* ==================== MÓDULO arco2/bastion.js ==================== */
 /* ============================================================
    v53 · EL BASTIÓN VIVO · SISTEMAS Y MESA (Hefesto). Datos y textos en arco2/bastion_datos.js; la zona en arco2/bastion_zona.js.
@@ -35101,8 +35163,9 @@ try{ if(typeof LINES!=='undefined'){ LINES.posada=LINES.posada||{}; LINES.posada
    · Libro de Lacre: estado de cada recluta y pistas de los que faltan (rango 1+ del archivo: el tramo exacto).
    API: BAS.open(modo) · BAS.returns() · BAS.battleStart(B) · BAS.battleEnd(B,res) · BAS.lock(id) · BAS.st() · BAS.rank(p)
    ============================================================ */
+const BASAUTO=AUTO&&/[#&]bastion=1/.test(location.hash||''); // v54: perfil de prueba que recorre el Bastión en la corrida automática
 const BAS=(()=>{
-const D=BASD;
+const D=BASD; const RND=()=>(AUTO?LR():Math.random());
 const st=()=>{ if(!G) return null; if(!G.bas) G.bas={v:1,mats:{hierro:0,cuero:0,hierbas:0,eter:0},puestos:{herreria:[],cocina:[],archivo:[],mando:[]},obras:{},forja:{},comida:null,exp:[],hechas:{},enc:{},noticias:{},vistas:{},visitas:0,archivo:0,informe:[]}; return G.bas; };
 const chap=()=>(G&&G.chap)||1;
 const nm=id=>(typeof CHAR!=='undefined'&&CHAR[id]&&CHAR[id].name)||nameOf(id);
@@ -35152,7 +35215,7 @@ function xpTo(m,k){ if(!m) return 0; const core=(()=>{ try{ const v=activos().ma
 // procesa las que volvieron: devuelve informes [{e,team,res,loot,lv,enc}]
 function returns(){ const s=st(); if(!s) return []; sanear(); const out=[];
   s.exp.slice().forEach(x=>{ if(restan(x)>0) return; const e=expOf(x.id); s.exp=s.exp.filter(y=>y!==x); if(!e) return;
-    const r=Math.random()*100, res=r<x.p?'ok':(r<x.p+25?'parcial':'mal'), k=res==='ok'?1:(res==='parcial'?0.5:0.25);
+    const r=RND()*100, res=r<x.p?'ok':(r<x.p+25?'parcial':'mal'), k=res==='ok'?1:(res==='parcial'?0.5:0.25);
     const loot={oro:Math.round((e.oro||0)*k),mats:gainMats(e.mats,k),items:res==='mal'?{}:giveItems(e.items,res==='ok'?1:0.5)}; G.oro+=loot.oro;
     if(res==='ok'&&e.noticia) s.noticias[e.noticia]=1;
     const lv={}; x.ids.forEach(id=>{ const m=G.party[id]||(G.away||{})[id]; const n=xpTo(m,(e.xp||1)*(durOf(e)/2)*(res==='ok'?1:0.7)); if(n) lv[id]=n; });
@@ -35170,6 +35233,22 @@ function resolver(encId,opIdx,team){ const s=st(), e=encOf(encId); if(!e) return
   if(P.inscripcion&&typeof CAMPO!=='undefined'){ if(CAMPO.leer(P.inscripcion,true)) got.push('una inscripción nueva en el Diario'); }
   s.enc[encId]='fin'; s.hechas[encId]=1; return {txt:o.txt,got,fin:e.fin}; }
 
+/* ---------- v54 · obras maestras (armas de nivel 4) ----------
+   Atenea: el arma inicial de cada uno escala hasta ATQ 29 (o MAG 23 si es de magia); el resto de sus stats sube en la misma proporción
+   (CRI y EVA con tope 20, DEF ×1,5). Referencia: lo mejor de tienda es el Mandoble de Vesper (ATQ 25). Requiere herrería de rango 3 y Cap. 7. */
+const M4=id=>'m4_'+id;
+function maestrasReg(){ if(typeof EQUIP==='undefined') return; Object.keys(EQUIP.start||{}).forEach(id=>{ const S=EQUIP.start[id]||{}; const T=D.maestras[id]; if(!T) return;
+    const mk=(key,base,slot,name,desc)=>{ if(EQUIP.items[key]) return; const b=EQUIP.items[base]; if(!b) return; const bs=b.stats||{}; const dom=(bs.mag||0)>(bs.atk||0)?'mag':'atk'; const k=(slot==='arma2'?15:(dom==='atk'?29:23))/Math.max(1,bs[dom]||1); /* la segunda arma de Ilian escala a ATQ 15 */ const st={};
+      Object.keys(bs).forEach(x=>{ let v=bs[x]; v=x==='def'?Math.round(v*1.5):((x==='cri'||x==='eva')?Math.min(20,Math.round(v*1.6)):Math.round(v*k)); st[x]=v; });
+      EQUIP.items[key]={slot,kind:b.kind,who:[id],stats:st,tags:(b.tags||[]).slice(),price:0,source:'maestra',name:'s/d',desc:'s/d'}; if(typeof MENUTXT!=='undefined') MENUTXT.equip[key]={name,desc}; };
+    if(id==='simona'){ if(!EQUIP.items[M4(id)]){ EQUIP.items[M4(id)]={slot:'armadura',kind:'collar',who:['simona'],stats:{atk:10,def:8,res:4},tags:[],price:0,source:'maestra',name:'s/d',desc:'s/d'}; MENUTXT.equip[M4(id)]={name:T[0],desc:T[1]}; } return; }
+    if(S.arma) mk(M4(id),S.arma,'arma',T[0],T[1]); if(id==='ilian'&&S.arma2&&D.maestras.ilian2) mk(M4('ilian2'),S.arma2,'arma2',D.maestras.ilian2[0],D.maestras.ilian2[1]); }); }
+try{ maestrasReg(); setTimeout(maestrasReg,0); }catch(e){}
+const maestraCosto=id=>{ const it=EQUIP.items[M4(id)]||{}; const k=it.kind||''; const m={hierro:4}; if(/arco|lanza|ballesta|collar/.test(k)) m.cuero=2; else if(/baston|foco|laud|gaita|frasco|estoque/.test(k)) m.eter=2; else m.hierro=6; return {oro:Math.round(500*(obra('forja')?0.85:1)/10)*10,mats:m}; };
+const maestraOk=()=>rank('herreria')>=3&&chap()>=7;
+function forjarMaestra(id){ maestrasReg(); const key=M4(id); if(!EQUIP.items[key]) return false; const s=st(); s.maestras=s.maestras||{}; if(s.maestras[id]||!maestraOk()) return false; const c=maestraCosto(id); if(!canPay(c.oro,c.mats)) return false;
+  pay(c.oro,c.mats); s.maestras[id]=1; gearAdd(key); try{ const slot=EQUIP.items[key].slot; if(G.equip&&G.equip[id]&&G.party[id]) equipItem(id,slot,key); }catch(e){} sfx('seal'); return true; }
+
 /* ---------- temple, comidas y obras ---------- */
 const templeMax=()=>{ const r=rank('herreria'); if(!r) return 0; return Math.min(5,1+Math.floor(r/2)+(obra('forja')?1:0)); };
 function templeCosto(id){ const s=st(), l=s.forja[id]|0, af=(s.puestos.herreria||[]).filter(x=>afin('herreria',x)).length; return {oro:Math.round(150*(l+1)*(obra('forja')?0.85:1)*(1-0.05*af)/10)*10,mats:{hierro:l+1}}; }
@@ -35180,7 +35259,7 @@ function cocinar(cid){ const s=st(), c=D.comidas.find(x=>x.id===cid); if(!c||ran
   pay(k.oro,k.mats); s.comida={id:cid,left:3+(obra('huerta')?1:0)}; sfx('heal'); return true; }
 function construir(k){ const s=st(), O=D.obras[k]; if(!O||s.obras[k]||!canPay(O.oro,O.mats)) return false; pay(O.oro,O.mats); s.obras[k]=1; sfx('seal'); return true; }
 // al empezar cada combate (combate_logica: runBattle)
-function battleStart(B){ const s=G&&G.bas; if(AUTO||!s) return;
+function battleStart(B){ const s=G&&G.bas; if((AUTO&&!BASAUTO)||!s) return;
   if(s.comida&&s.comida.left>0){ const c=D.comidas.find(x=>x.id===s.comida.id); if(c){ const f=c.fx; B.units.filter(u=>u.side==='p').forEach(u=>{
       if(f.pv){ const k=1+f.pv; u.pvMax=Math.round(u.pvMax*k); u.pv=Math.round(u.pv*k); } if(f.atk) u.atk=Math.round(u.atk*(1+f.atk)); if(f.mag) u.mag=Math.round(u.mag*(1+f.mag)); if(f.vel) u.vel=Math.round(u.vel*(1+f.vel));
       if(f.imp) u.imp=Math.min(300,(u.imp|0)+f.imp); }); B.comida=c.n; } s.comida.left--; if(s.comida.left<=0) s.comida=null; }
@@ -35298,7 +35377,17 @@ function tForja(B,R){ const s=st(), mx=templeMax(); B.appendChild(el('div','pz-c
   ids().filter(id=>!NOJOB.includes(id)&&id!=='simona').forEach(id=>{ const l=s.forja[id]|0, c=templeCosto(id), eq=(G.equip&&G.equip[id])||{}; const arma=eq.arma||eq.arma2; const card=el('div','bs-card');
     const h=el('h4'); h.appendChild(el('span',null,nm(id))); h.appendChild(el('small',null,'+'+l+' / +'+mx)); card.appendChild(h); card.appendChild(el('p',null,(arma?gearN(arma):'Sin arma')+' · ATQ y MAG +'+(4*l)));
     const can=l<mx&&canPay(c.oro,c.mats); card.appendChild(btn('bs-go'+(can?' primary':''),l>=mx?'Temple al máximo':'Templar · '+c.oro+' cor. · '+c.mats.hierro+' hierro',()=>{ if(templar(id)){ toast(nm(id)+': arma templada a +'+(l+1)+'.'); R(); } else toast('Falta oro o hierro.'); },{disabled:l>=mx}));
-    g.appendChild(card); }); B.appendChild(g); }
+    g.appendChild(card); }); B.appendChild(g);
+  B.appendChild(el('div','pz-cap','Obras maestras · un arma de nivel 4 para cada uno'+(maestraOk()?'':(chap()<7?' · desde el Capítulo 7':' · hace falta herrería de rango 3'))));
+  const g2=el('div','bs-people'); g2.style.gridTemplateColumns='repeat(auto-fill,minmax(250px,1fr))'; s.maestras=s.maestras||{};
+  ids().filter(id=>!NOJOB.includes(id)).forEach(id=>{ const keys=[M4(id)].concat(id==='ilian'?[M4('ilian2')]:[]).filter(k=>EQUIP.items[k]); keys.forEach(key=>{ const it=EQUIP.items[key], T=(MENUTXT.equip[key]||{}), done=key===M4('ilian2')?!!s.maestras.ilian2:!!s.maestras[id];
+      const card=el('div','bs-card'+(done?' sel':'')+(maestraOk()?'':' dim')); const h=el('h4'); h.appendChild(el('span',null,T.name||key)); h.appendChild(el('small',null,nm(id))); card.appendChild(h);
+      card.appendChild(el('p',null,Object.keys(it.stats).map(k=>k.toUpperCase().replace('ATK','ATQ')+' +'+it.stats[k]).join(' · ')+'. '+(T.desc||'')));
+      if(done) card.appendChild(el('small',null,'Forjada.')); else if(maestraOk()){ const c=maestraCosto(key===M4('ilian2')?'ilian2':id); const can=canPay(c.oro,c.mats);
+        card.appendChild(btn('bs-go'+(can?' primary':''),'Forjar · '+c.oro+' cor. · '+matsTxt(c.mats),()=>{ const ok=key===M4('ilian2')?forjarIlian2():forjarMaestra(id); if(ok){ toast((T.name||'Arma')+': forjada y equipada.',2600); R(); } else toast('Faltan coronas o materiales.'); })); }
+      g2.appendChild(card); }); }); B.appendChild(g2); }
+function forjarIlian2(){ maestrasReg(); const key=M4('ilian2'); if(!EQUIP.items[key]) return false; const s=st(); s.maestras=s.maestras||{}; if(s.maestras.ilian2||!maestraOk()) return false; const c=maestraCosto('ilian2'); if(!canPay(c.oro,c.mats)) return false;
+  pay(c.oro,c.mats); s.maestras.ilian2=1; gearAdd(key); try{ if(G.equip&&G.equip.ilian) equipItem('ilian','arma2',key); }catch(e){} sfx('seal'); return true; }
 
 function tCocina(B,R){ const s=st(), r=rank('cocina'); B.appendChild(el('div','pz-cap','Cocina · rango '+r+(obra('molino')?' · molino (mitad de hierbas)':'')+(obra('huerta')?' · huerta (+1 combate)':'')));
   if(s.comida){ const c=D.comidas.find(x=>x.id===s.comida.id); B.appendChild(el('div','bs-news new',(c?c.n:'')+' · quedan '+s.comida.left+' combate'+(s.comida.left===1?'':'s')+'. Cocinar otro plato lo reemplaza.')); }
@@ -35342,12 +35431,17 @@ function informe(list){ return new Promise(res=>{ if(AUTO||!list.length){ res();
 // cada visita: obras que regalan cosas
 function visita(){ const s=st(); if(!s) return []; s.visitas++; const g=[]; if(obra('huerta')){ s.mats.hierbas=(s.mats.hierbas|0)+2; g.push('2 hierbas de la huerta'); } if(obra('enfermeria')){ G.items.pocion_mayor=(G.items.pocion_mayor||0)+1; g.push('1 Poción mayor de la enfermería'); } return g; }
 
+// v54 · charlas del patio: una por recluta; se dispara al hablarle si el resto del reparto está en el Bastión
+const disponibleId=id=>!!(G.party[id]&&!fuera(id));
+function escenaDe(id){ const s=st(); s.charlas=s.charlas||{}; return (D.escenas||[]).find(([k,cast,c0])=>!s.charlas[k]&&chap()>=c0&&cast.includes(id)&&cast.every(disponibleId))||null; }
+function escenaActivos(){ const s=st(); s.charlas=s.charlas||{}; const A=activos(); return (D.escenas||[]).find(([k,cast,c0])=>!s.charlas[k]&&chap()>=c0&&cast.every(x=>A.includes(x)||x==='ilian'))||null; }
+async function jugarEscena(E){ if(!E) return false; const s=st(); s.charlas=s.charlas||{}; s.charlas[E[0]]=1; if(AUTO) return true; for(const [w,t,e] of E[3]){ await say(w,t,e==='d'?'a':(e||'n')); } hideDialog(); return true; }
 // Diario › Pendientes: lo que está afuera y los encargos del tablón
 function todos(){ const s=st(); if(!s) return []; const out=s.exp.map(x=>{ const e=expOf(x.id); const r=restan(x); return {n:(encOf(x.id)?'Encargo: ':'Expedición: ')+(e?e.n:x.id),state:'on',d:x.ids.map(nm).join(', ')+(r?' · vuelve en '+r+' tramo'+(r===1?'':'s'):' · vuelve en la próxima visita al Bastión')}; });
   disponibles().enc.forEach(e=>out.push({n:'Encargo: '+e.n,state:'pre',d:e.de+': '+e.pedido+' (Mesa del Bastión)'})); return out; }
 // pruebas: window.__LDC.bas
 try{ window.__LDC_BAS={st,open,returns,enviar,chance,rank,libro,noticias,templar,cocinar,construir,disponibles,resolver,informe,visita}; }catch(e){}
-return {st,open,returns,informe,visita,battleStart,lock,todos,rank,obra,fuera,puestoOf,activos,libres,noticias,noticiasNuevas,libro,cupos,disponibles,enviar,templeMax,nm,rasgosOf,sanear};
+return {st,resolver,open,returns,informe,visita,battleStart,lock,todos,escenaDe,escenaActivos,jugarEscena,maestrasReg,forjarMaestra,cocinar,construir,templar,chance,rank,obra,fuera,puestoOf,activos,libres,noticias,noticiasNuevas,libro,cupos,disponibles,enviar,templeMax,nm,rasgosOf,sanear};
 })();
 /* ==================== MÓDULO arco2/bastion_zona.js ==================== */
 /* ============================================================
@@ -35516,22 +35610,38 @@ const SPOT={herreria:[[252,232],[176,224],[284,196]],cocina:[[446,268],[498,246]
 const IDLE=[[600,262],[680,262],[560,206],[724,214],[392,180],[904,250],[1060,206],[300,232],[1180,214],[760,280],[520,190],[972,280],[1120,196],[380,288]];
 function npcs(){ const s=st(), out=[], fol=new Set(BAS.activos());
   const say1=(id,k)=>{ const L=BASD.charla[k]||BASD.charla.libre; return L[(id.length+((s&&s.visitas)|0))%L.length]; };
-  Object.keys(s.puestos).forEach(k=>{ (s.puestos[k]||[]).forEach((id,i)=>{ const p=SPOT[k][i%3]; out.push({id:'bas_'+id,spr:id,name:BAS.nm(id),x:p[0],y:p[1],face:p[0]>640?-1:1,run:async()=>{ await say(id,say1(id,k),'n'); hideDialog(); await abrir(k==='mando'?'expediciones':(k==='archivo'?'libro':k)); }}); }); });
-  let j=0; BAS.libres().filter(id=>!BAS.puestoOf(id)&&!fol.has(id)&&id!=='simona').slice(0,IDLE.length).forEach(id=>{ const p=IDLE[j++]; out.push({id:'bas_'+id,spr:id,name:BAS.nm(id),x:p[0],y:p[1],face:j%2?1:-1,run:async()=>{ await say(id,say1(id,'libre'),'n'); hideDialog(); }}); });
+  Object.keys(s.puestos).forEach(k=>{ (s.puestos[k]||[]).forEach((id,i)=>{ const p=SPOT[k][i%3]; out.push({id:'bas_'+id,spr:id,name:BAS.nm(id),x:p[0],y:p[1],face:p[0]>640?-1:1,run:async()=>{ const E=BAS.escenaDe(id); if(E){ await BAS.jugarEscena(E); return; } await say(id,say1(id,k),'n'); hideDialog(); await abrir(k==='mando'?'expediciones':(k==='archivo'?'libro':k)); }}); }); });
+  let j=0; BAS.libres().filter(id=>!BAS.puestoOf(id)&&!fol.has(id)&&id!=='simona').slice(0,IDLE.length).forEach(id=>{ const p=IDLE[j++]; out.push({id:'bas_'+id,spr:id,name:BAS.nm(id),x:p[0],y:p[1],face:j%2?1:-1,run:async()=>{ const E=BAS.escenaDe(id); if(E){ await BAS.jugarEscena(E); return; } await say(id,say1(id,'libre'),'n'); hideDialog(); }}); });
+  out.forEach(n=>{ const id=n.spr; if(BAS.escenaDe(id)) n.name=n.name+' · tiene algo para contar'; });
   return out; }
 /* ---------- visita ---------- */
 async function abrir(tab){ try{ if(tab) BAS.st(); await BAS.open('bastion',tab); }catch(e){ console.error(e); } }
 let VIS=null;
 async function salir(){ const v=await choose([{label:'Partir: seguir con la historia',value:'si',cls:'primary',icon:'back'},{label:'Quedarse un rato más',value:'no',icon:'light'}],'La Gran Puerta');
   hideDialog(); if(v!=='si') return; const S=WORLD._i.S; if(!S.goalRes) return; const r=S.goalRes; S.goalRes=null; S.goal=null; S.busy=true; S.target=null; if(S.P) S.P.walking=false; (S.F||[]).forEach(f=>f.walking=false); r({zone:'bastion'}); }
-async function visitar(tag){ if(AUTO||!G) return; const s=st(); BAS.sanear(); BZ.npcs=npcs(); const gifts=BAS.visita(); const back=BAS.returns();
+function salirYa(){ const S=WORLD._i.S; if(!S.goalRes) return; const r=S.goalRes; S.goalRes=null; S.goal=null; S.busy=true; S.target=null; if(S.P) S.P.walking=false; (S.F||[]).forEach(f=>f.walking=false); r({zone:'bastion'}); }
+// v54 · perfil de prueba '#prueba&bastion=1': el Bastión se recorre y se administra solo, con decisiones fijas
+function autoGestion(){ const s=st(); BAS.sanear(); const back=BAS.returns(); const log=[];
+  back.filter(x=>x.enc).forEach(x=>{ for(let i=0;i<x.e.op.length;i++){ const r=BAS.resolver(x.e.id,i,x.team); if(r&&!r.err){ log.push('enc '+x.e.id+':'+i); break; } } });
+  back.filter(x=>!x.enc).forEach(x=>log.push('exp '+x.id+':'+x.res));
+  Object.keys(s.puestos).forEach(k=>{ while((s.puestos[k]||[]).length<2){ const c=BAS.libres().filter(id=>!BAS.puestoOf(id)&&id!=='simona'&&!s.exp.some(e=>e.ids.includes(id))); if(!c.length) break; s.puestos[k].push(c[0]); } });
+  ['huerta','forja','torre','cuartel','enfermeria'].forEach(k=>{ if(G.oro>1600&&BAS.construir(k)) log.push('obra '+k); });
+  BAS.activos().forEach(id=>{ if(G.oro>900) BAS.forjarMaestra(id); }); BAS.activos().forEach(id=>{ for(let n=0;n<5&&G.oro>700;n++){ if(!BAS.templar(id)) break; } });
+  if(!s.comida){ ['banquete','asado','pan','sopa','guiso'].some(c=>BAS.cocinar(c)); }
+  let guard=0; while(s.exp.length<BAS.cupos()&&guard++<4){ const d=BAS.disponibles(); const e=d.enc.concat(d.exp)[0]; if(!e) break; const pool=BAS.libres().filter(id=>!BAS.puestoOf(id)); if(!pool.length) break;
+    const team=pool.slice().sort((a,b)=>(G.party[b].lvl-G.party[a].lvl)||a.localeCompare(b)).slice(0,e.size); if(!BAS.enviar(e.id,team)) break; log.push('sale '+e.id); }
+  try{ (window.__LDC_BASLOG=window.__LDC_BASLOG||[]).push((G.cp||'')+' · '+log.join(', ')); }catch(e){} }
+async function visitar(tag){ if(AUTO&&!BASAUTO) return; if(!G) return;
+  if(BASAUTO){ const s0=st(); s0.intro=1; BZ.npcs=npcs(); BAS.visita(); try{ await fadeTo(1,60); const m=BZ.marks.llegada; await WORLD.enter('bastion',{x:m.x,y:m.y+30,face:1}); }catch(e){ console.error(e); return; }
+    const p=WORLD.go('bas_patio'); await sleep(200); autoGestion(); const E=BAS.escenaActivos(); if(E) await BAS.jugarEscena(E); salirYa(); await p; try{ WORLD.finish('bas_patio'); }catch(e){} await fadeTo(1,60); try{ UI.pad.hidden=true; }catch(e){} return; } const s=st(); BAS.sanear(); BZ.npcs=npcs(); const gifts=BAS.visita(); const back=BAS.returns();
   try{ await fadeTo(1,350); const m=BZ.marks.llegada; await WORLD.enter('bastion',{x:m.x,y:m.y+30,face:1}); }catch(e){ console.error(e); return; }
   const p=WORLD.go('bas_patio'); await sleep(650);
   try{ if(!s.intro){ s.intro=1; for(const [w,t,e] of BASD.intro){ await say(w,t,e==='d'?'a':e); } hideDialog(); try{ toast('El Bastión: hablá con los puestos o mirá la mesa de mando. Se sale por la Gran Puerta.',4200); }catch(e){} } }catch(e){}
+  try{ const E=BAS.escenaActivos(); if(E) await BAS.jugarEscena(E); }catch(e){}
   if(gifts.length) toast('En el Bastión: '+gifts.join(' · '),3200);
   if(back.length) await BAS.informe(back);
   await p; try{ WORLD.finish('bas_patio'); }catch(e){} await fadeTo(1,400); try{ UI.pad.hidden=true; }catch(e){} }
-async function campana(){ if(AUTO||!G) return; const s=st(); BAS.sanear(); const back=BAS.returns(); if(back.length) await BAS.informe(back);
+async function campana(){ if(AUTO&&!BASAUTO) return; if(!G) return; if(BASAUTO){ autoGestion(); return; } const s=st(); BAS.sanear(); const back=BAS.returns(); if(back.length) await BAS.informe(back);
   if(!s.introC){ s.introC=1; for(const [w,t,e] of BASD.campana) await say(w,t,e); hideDialog(); }
   while(true){ const opts=[{label:'Abrir la mesa de campaña',value:'mesa',cls:'primary',icon:'flag'}]; if(conGaspar()) opts.push({label:'La carreta de Gaspar',value:'carreta',icon:'potion'}); opts.push({label:'Seguir',value:'seguir',icon:'back'});
     const v=await choose(opts,'Campamento de campaña'); hideDialog(); if(v==='mesa'){ await BAS.open('campana'); continue; } if(v==='carreta'){ try{ await carretaOpen('gaspar'); }catch(e){} continue; } break; } }
@@ -36092,6 +36202,7 @@ window.__LDC={get G(){return G},
   basDbg:()=>{ const S=WORLD._i.S; return {fade:fade.a,ft:fade.target,world:scene===S,goal:!!S.goal,res:!!S.goalRes,busy:S.busy,z:S.Z&&S.Z.id,p:S.P&&[S.P.x|0,S.P.y|0]}; },
   zoneDump:()=>ZONES.ids.map(id=>{ const Z=ZONES[id]; if(!Z||Z.kind==='global') return null; return {id,n:Z.name,w:Z.w,h:Z.h,need:typeof Z.need==='string'?Z.need:null,props:(Z.props||[]).map(p=>[p.id,p.kind,p.x|0,p.y|0]),marks:Object.keys(Z.marks||{}).map(k=>[k,Z.marks[k].x|0,Z.marks[k].y|0])}; }).filter(Boolean),
   okPos:(z,x,y)=>{ try{ const Z=ZONES[z]; return WORLD._i.okPos(Z,x,y); }catch(e){ return 'err '+e.message; } },
+  eqDump:()=>({items:Object.keys(EQUIP.items).filter(k=>/arma/.test(EQUIP.items[k].slot)).map(k=>{ const d=EQUIP.items[k]; return [k,d.slot,d.kind,(d.who||[]).join(','),JSON.stringify(d.stats),d.price,d.source,(MENUTXT.equip[k]||{}).name]; }),start:Object.keys(EQUIP.start).map(id=>[id,JSON.stringify(EQUIP.start[id])])}),
   basMove:(x,y)=>{ const S=WORLD._i.S; S.P.x=x; S.P.y=y; (S.F||[]).forEach((f,i)=>{ f.x=x-16-i*12; f.y=y+6; }); try{ WORLD._i.updCam(true); }catch(e){} return [S.cam&&S.cam.x,S.cam&&S.cam.y]; },
   basTest:async(cp,chap)=>{ newGame(); try{ clearMenu(); }catch(e){} hideDialog(); G.cp=cp||'c7_feria'; G.chap=chap||7; return true; }, // v53: Bastión en pruebas
   worldTest:async(z,x,y)=>{ newGame(); G.cp='c2_sauces'; await WORLD.enter(WORLD.zid(z),{x,y,face:1}); setScene(WORLD.scene); return WORLD.scene.Z&&WORLD.scene.Z.id; }, seamTest:async(name,at)=>{ window.__st=await WORLD.sceneIn(name,{at}); return !!window.__st; }, seamBack:()=>WORLD.back(window.__st), seamPlay:(name)=>playScene(name,{get:window.__st.get,hooks:new Proxy({},{get:(o,k)=>k==='valdrisVisible'?(async()=>{ ENV.flags.valdris=true; }):(async()=>{})}),noAff:true}), // v51: probar escenas sin cortes
