@@ -965,6 +965,28 @@ const MUS={
     const drip=[[4,93,1,.3],[13,96,1,.26],[27,91,1,.28],[31,98,1,.22],[45,93,1,.3],[59,96,1,.26],[63,91,1,.24],[75,95,1,.28]];
     return [{inst:'organ',notes:org},{inst:'bell',notes:bell,pan:0.25},{inst:'pizz',notes:drip,pan:-0.35}];
   })()},
+  /* v53 · «La Casa con Goteras» (original): Sol mayor, 6/8 tranquilo. El tema del Bastión: lira que canta, guitarra en arpegio,
+     violín que contesta en la segunda vuelta, cuerdas de colchón y bodhrán como pasos en el patio (~38 s). */
+  bastion:{step:0.3,len:128,parts:(()=>{
+    const G=[43,50,55,59],Em=[40,47,52,55],C=[36,48,52,55],D=[38,50,54,57],Bm=[47,50,54,59],Am=[45,52,57,60];
+    const prog=[G,Em,C,D, G,Bm,C,D];
+    const gtr=arps(prog,[0,1,2,3,2,1,0,2,3,2,1,2,0,1,2,3],16,0,0.36,2);
+    const pad=prog.flatMap((ch,i)=>ch.slice(1).map(m=>[i*16,m,16,0.22]));
+    const bass=prog.flatMap((ch,i)=>[[i*16,ch[0]-12,8,0.46],[i*16+8,ch[0]-5,8,0.36]]);
+    const ly=seq('r:16 74:4 71:2 72:2 74:4 76:4 | 74:8 71:4 67:4 | 72:4 71:2 69:2 67:4 69:4 | 71:12 r:4 | 74:4 76:2 78:2 79:4 78:4 | 76:6 74:2 71:8 | 72:3 74:1 76:4 74:4 72:4 | 71:16',0,0.5);
+    const vn=seq('r:64 r:16 | r:8 79:4 78:4 | 76:8 74:8 | 74:6 72:2 71:4 69:4 | 67:16',0,0.32);
+    const bod=hits('x.....x...x.....',8,16,{x:[38,0.22]});
+    return [{inst:'lyre',notes:ly,pan:-0.1},{inst:'guitar',notes:gtr,pan:0.25},{inst:'strings',notes:pad},{inst:'bass',notes:bass},{inst:'violin',notes:vn,pan:0.3},{inst:'bodhran',notes:bod,pan:0.05}];
+  })()},
+  /* v53 · «Juramento» (original): el tema de los hermanos, lira y violín, cuando El Asedio se vuelve Juramento (~20 s). */
+  juramento:{step:0.42,len:48,parts:(()=>{
+    const D=[38,50,54,57],Bm=[35,47,50,54],G=[31,43,50,55],A=[33,45,52,57];
+    const prog=[D,Bm,G,A,D,Bm];
+    const pad=prog.flatMap((ch,i)=>ch.map(m=>[i*8,m,8,0.24]));
+    const ly=seq('74:2 76:1 78:1 81:4 | 78:2 76:2 74:4 | 71:2 74:2 79:4 | 78:3 76:1 73:4 | 74:2 78:2 81:4 | 81:8',0,0.55);
+    const vn=seq('r:8 | 66:4 69:4 | 67:4 71:4 | 69:8 | 66:4 69:4 | 74:8',0,0.36);
+    return [{inst:'lyre',notes:ly},{inst:'violin',notes:vn,pan:0.25},{inst:'strings',notes:pad},{inst:'harp',notes:arps(prog,[0,1,2,3,2,1,2,3],8,0,0.3,2),pan:-0.25}];
+  })()},
   calma:{step:0.4167,len:96,parts:(()=>{
     const Fm7=[41,53,57,60,64],Am7=[45,52,55,60,64],Bb9=[46,53,57,60,62],C7s=[36,48,53,55,58],Dm9=[38,50,53,57,64],Gm9=[43,53,57,58,62],C9=[36,46,52,55,62],Bb7=[46,53,57,62,65],FA=[45,53,57,60,65],CBb=[46,52,55,60,64];
     const prog=[Fm7,Am7,Bb9,C7s,Fm7,Dm9,Gm9,C9, Bb7,Am7,Gm9,FA,Bb7,CBb,Am7,C7s];
@@ -22124,10 +22146,11 @@ async function battle(cfg){
   const snap=snapshot();
   while(true){
     const res=await runBattle(cfg);
-    if(res==='win') return;
+    if(res==='win'){ CUR.hist=false; return; }
     stopMusic(); hideDialog();
     await say(null,'El grupo cae. Podés reintentar este combate desde el principio.');
-    const v=await choose([{label:'Reintentar el combate',value:'retry',cls:'primary',auto:true}]);
+    const ro=[{label:'Reintentar el combate',value:'retry',cls:'primary',auto:true}]; if(!AUTO) ro.push({label:'Reintentar en modo Historia (enemigos −25 %)',value:'hist',icon:'light'}); // v53: segunda chance más suave
+    const v=await choose(ro); CUR.hist=(v==='hist')||CUR.hist;
     const cx=G.codex; G=JSON.parse(JSON.stringify(snap)); if(cx) G.codex=cx; // lo aprendido de los enemigos no se pierde al reintentar
   }
 }
@@ -22136,6 +22159,8 @@ async function runBattle(cfg){
   partyOrder(cfg.party).forEach(id=>{ if(G.party[id]){ B.units.push(partyUnit(G.party[id])); markMet(id); } });
   const counts={}; cfg.enemies.forEach((k,i)=>{ const u=enemyUnit(k,i); if(cfg.rows && cfg.rows[i]) u.row=cfg.rows[i]; B.units.push(u); });
   if(B.units.filter(u=>u.side==='p').length>=6){ B.seis=true; B.units.forEach(u=>{ if(u.side!=='e') return; u.pv=u.pvMax=Math.round(u.pvMax*SEIS_PV); u.atk=Math.round(u.atk*SEIS_ATK); u.mag=Math.round(u.mag*SEIS_ATK); }); } // v52
+  if(!AUTO&&(CUR.hist||store.get('dif','normal')==='historia')){ B.hist=true; B.units.forEach(u=>{ if(u.side!=='e') return; u.pv=u.pvMax=Math.round(u.pvMax*0.75); u.atk=Math.round(u.atk*0.75); u.mag=Math.round(u.mag*0.75); }); } // v53: modo Historia
+  try{ if(typeof BAS!=='undefined') BAS.battleStart(B); }catch(e){ console.error(e); } // v53: comida del Bastión y archivo
   layout(B); B.units.forEach(u=>{ u.x=u.hx+(u.side==='e'?-160:160); u.y=u.hy; });
   warmArt(cfg.zone,B.units.map(sprOf).concat(['olaf'])); B.units.forEach(u=>{ headOf(sprOf(u),24); headOf(sprOf(u),36); }); setScene(battleView(B)); hideDialog(); clearMenu(); UI.pad.hidden=true;
   await cmbArtReady(B); /* p4: espera el fondo y las cabecitas de la línea de turnos (atlas / Worker) antes de abrir la pantalla */
@@ -22168,6 +22193,7 @@ async function runBattle(cfg){
     if(u.st) ['ceguera','valor','proteccion','formacion','provoca','sello','marca','humo','furia','sangrado','veneno','templado'].forEach(k=>{ if(u.st[k]>0){ u.st[k]--; if(u.st[k]<=0) delete u.st[k]; } });
     u.ct = weight==='light'?300:(weight==='heavy'?-300:0);
     if(cfg.onAfter) await cfg.onAfter(B);
+    try{ await bossFase(B); }catch(e){ console.error(e); } // v53: segunda fase de los jefes
     renderHUD(B,null); B.active=null;
     await sleep(160);
   }
@@ -22207,6 +22233,18 @@ async function runBattle(cfg){
    El Asedio y La Seña conservan su lógica, orden y potencia exactos (el registro de combates del Cap. 1 no cambia).
    Textos en LINES.unisono (js/arco1/unisonos_textos.js y js/arco1/v27_textos.js, Hermes); acá van los de respaldo.
    ============================================================ */
+/* v53 · FASES DE JEFE: al bajar de cierto PV, el jefe cambia: dice algo, se limpia los estados y pega más fuerte (una sola vez).
+   Casimir (dos fases propias), Sir Oswin (Escudo de Espinas) y el caballero negro (aguante) ya tienen su mecánica y no entran acá. */
+const BOSSF={ cabo_jinetes:{at:0.5,line:'¡Monten! ¡A la carga, que son pocos!',atk:1.15,vel:1.15},
+  cabo_taberna:{at:0.5,line:'Se terminó la paciencia. ¡Nadie sale de esta taberna!',atk:1.18,def:1.1},
+  sasquatch:{at:0.5,line:'El Tasador deja de sonreír. Ahora cobra con intereses.',atk:1.2,vel:1.1},
+  selene_jefe:{at:0.35,line:'La balanza se inclina. La sentencia ya no falla.',atk:1.15,mag:1.2},
+  rocio_duelo:{at:0.4,line:'¡Ahora sí, Mellizas! ¡A bailar!',atk:1.12,vel:1.12} };
+async function bossFase(B){ for(const u of B.units){ if(u.side!=='e'||!u.boss||u.fase2||!alive(u)) continue; const F=BOSSF[u.key]; if(!F||u.pv>u.pvMax*F.at) continue;
+    u.fase2=true; ['veneno','sangrado','ceguera','sello','marca','miedo','paro','humo'].forEach(k=>{ if(u.st) delete u.st[k]; });
+    if(F.atk){ u.atk=Math.round(u.atk*F.atk); } if(F.mag){ u.mag=Math.round(u.mag*F.mag); } else if(F.atk){ u.mag=Math.round(u.mag*F.atk); } if(F.vel) u.vel=Math.round(u.vel*F.vel); if(F.def) u.def=Math.round(u.def*F.def);
+    B.log=u.name+': segunda fase.'; addFloat(B,u,'¡Segunda fase!','#ff8a5a'); try{ hitstop(90); punch(u.x,u.y-40,1.06,0.4); }catch(e){}
+    if(!AUTO){ try{ await say(null,'«'+F.line+'» — '+u.name); hideDialog(); }catch(e){} } } }
 const UNI={asedio:{a:'nach',b:'ilian',fx:'unison_asedio',fb:{nombre:'El Asedio',menu:'Unísono: El Asedio',sub:'Ilian y Nach, barras llenas',bitacora:'Unísono: El Asedio.',flotante:'¡Plantado!'}},
   sena:{a:'maela',b:'ilian',fx:'unison_sena',cap:2,emb:'sena',fb:{nombre:'La Seña',menu:'Unísono: La Seña',sub:'Ilian y Maela, barras llenas',bitacora:'Unísono: La Seña.',flotante:'¡En marcha!'}},
   tiene_casa:{a:'nach',b:'simona',fx:'unison_tiene_casa',emb:'faja',learn:true,fb:{nombre:'Tiene Casa',menu:'Unísono: Tiene Casa',sub:'Nach y Simona, barras llenas',bitacora:'Unísono: Tiene Casa.',flotante:'Fogón',flotanteRespuesta:'¡Mordida!'}},
@@ -22411,6 +22449,12 @@ UNI.asedio.run=async(B)=>{ // El Asedio (ex «Muro y Flecha»): misma lógica y 
       jobs:[J('main',async()=>{ for(const t of foes) await applyDamage(B,ilian,t,{poder:240,ranged:true,imp:true,tech:true}); })],
       onApply:()=>{ addFloat(B,nach,uniTxt('asedio','flotante'),'#e0ab45'); }}); // «¡Plantado!» cuando clava a Don Pico (4,45 s)
     ilian.ct=0; nach.ct=0; return 'normal'; };
+// v53 · El Asedio evoluciona: después del reencuentro de los hermanos (Cap. 8) pasa a «El Asedio · Juramento»: además cura un 15 % al grupo y da +80 de Ímpetu a los demás
+{ const _as=UNI.asedio.run; UNI.asedio.run=async(B,a,u)=>{ const evo=!!(G&&G.flags&&G.flags.asedio_juramento); let bak=null;
+    if(evo){ try{ const U=(LINES.unisono=LINES.unisono||{}); U.asedio=U.asedio||{}; bak=Object.assign({},U.asedio); Object.assign(U.asedio,{nombre:'El Asedio · Juramento',bitacora:'Unísono: El Asedio · Juramento.',flotante:'¡Juntos!'}); }catch(e){} }
+    let r; try{ r=await _as(B,a,u); } finally { if(bak) try{ LINES.unisono.asedio=bak; }catch(e){} }
+    if(evo){ B.units.filter(v=>v.side==='p'&&alive(v)).forEach(v=>{ const h=Math.round(v.pvMax*0.15); v.pv=Math.min(v.pvMax,v.pv+h); addFloat(B,v,'+'+h,'#9fe0a0'); if(v.id!=='ilian'&&v.id!=='nach') v.imp=Math.min(300,(v.imp|0)+80); }); }
+    return r; }; }
 // apertura y cierre comunes de los Unísonos nuevos: barras a 0, bitácora, «primera vez» (fuera de #prueba), corte con las líneas de Hermes
 async function uniOpen(B,k){ const U=UNI[k], A=uniU(B,U.a), Bb=uniU(B,U.b); A.imp=0; Bb.imp=0; B.log=uniTxt(k,'bitacora'); barkAct(B,A,'imp',true);
   const V=G.flags.uniVista||(G.flags.uniVista={}); if(!V[k]){ V[k]=1; if(!AUTO) try{ const pv=LINES.unisono[k].primeraVez; if(pv){ await say(pv[0]==='narr'?null:pv[0],pv[1],pv[2]||'n'); hideDialog(); } }catch(e){} }
@@ -24828,7 +24872,7 @@ function grupoReemplazo(main,doSwap,N,prot){
   const pick=id=>{ const cur=PZ.swapSel; if(!cur||cur===id){ PZ.swapSel=cur===id?null:id; renderPause(); focusId(id); return; }
     const a=act.includes(cur), b=act.includes(id);
     if(a===b&&!a){ PZ.swapSel=id; renderPause(); focusId(id); return; } // dos de la caravana: cambia la elección
-    if(a!==b){ const L=lockOf(a?cur:id); if(L){ toast(L,2400); return; } }
+    if(a!==b){ const L=lockOf(a?cur:id)||(typeof BAS!=='undefined'&&G&&G.bas?BAS.lock(a?id:cur):null); if(L){ toast(L,2400); return; } } // v53: los de expedición no entran al grupo
     doSwap(cur,id); PZ.swapSel=null; renderPause(); focusId(id); };
   const head=el('div','gr-hint'); const L0=sel?nameOf(sel):null;
   if(!sel) head.appendChild(el('span',null,'Tocá a quién sacar del grupo y después a quién entra de la caravana.'));
@@ -24851,7 +24895,7 @@ function grupoReemplazo(main,doSwap,N,prot){
   // caravana: retratos
   const colR=el('div','gr-res'); colR.appendChild(el('div','gr-cap',GRUPO.txt('caravana','En la caravana')+' · '+res.length));
   const grid=el('div','gr-grid');
-  res.forEach(id=>{ const m=G.party[id], lk=GRUPO.guest(id)?GRUPO.lock(id):null;
+  res.forEach(id=>{ const m=G.party[id], lk=GRUPO.guest(id)?GRUPO.lock(id):((typeof BAS!=='undefined'&&G.bas)?BAS.lock(id):null);
     const t=btn('gr-tile'+(sel===id?' on':'')+(sel&&selAct&&!lk?' tgt':'')+(lk?' lock':''),null,()=>pick(id),{label:CHAR[id].name+', nivel '+m.lvl+', '+classOf(id)}); t.dataset.gid=id; t.dataset.nav='1';
     const hc=headCanvas(id,72,72); t.appendChild(hc); t.appendChild(el('b',null,CHAR[id].name)); t.appendChild(el('small',null,UIT.nivelCorto+' '+m.lvl+' · '+classOf(id))); if(lk) t.title=lk;
     grid.appendChild(t); });
@@ -25230,6 +25274,9 @@ function optGeneral(B){
   ['lenta','normal','rapida'].forEach(m=>{ const b=btn('op-segb'+(TXTMODE===m?' on':''),TXTLBL[m][0].toUpperCase()+TXTLBL[m].slice(1),()=>{ setTxtMode(m); seg.querySelectorAll('.op-segb').forEach(x=>{ const on=x.dataset.m===TXTMODE; x.classList.toggle('on',on); x.setAttribute('aria-checked',String(on)); }); runPrev(); });
     b.dataset.m=m; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(TXTMODE===m)); seg.appendChild(b); });
   row.appendChild(seg); st.appendChild(row); st.appendChild(prev); runPrev();
+  { /* v53: dificultad de los combates */ const sd=optSection(left,'Combates'); const r2=el('div','op-row'); r2.appendChild(el('span','op-lbl','Dificultad')); const sg=el('div','op-seg'); sg.setAttribute('role','radiogroup'); sg.setAttribute('aria-label','Dificultad de los combates');
+    const cur=()=>store.get('dif','normal'); [['normal','Normal'],['historia','Historia']].forEach(([k,lb])=>{ const b=btn('op-segb'+(cur()===k?' on':''),lb,()=>{ store.set('dif',k); sg.querySelectorAll('.op-segb').forEach(x=>{ const on=x.dataset.m===k; x.classList.toggle('on',on); x.setAttribute('aria-checked',String(on)); }); toast(k==='historia'?'Modo Historia: enemigos con 25 % menos de PV y de ataque.':'Dificultad normal.',2200); }); b.dataset.m=k; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(cur()===k)); sg.appendChild(b); });
+    r2.appendChild(sg); sd.appendChild(r2); sd.appendChild(el('div','op-note','En Historia la trama y las recompensas son las mismas: solo bajan los PV y el ataque de los enemigos. También se puede elegir al caer en un combate.')); }
   // v48.6 · accesibilidad: tamaño de letra y alto contraste
   const segRow=(lbl,aria,opts,cur,set)=>{ const r=el('div','op-row'); r.appendChild(el('span','op-lbl',lbl)); const sg=el('div','op-seg'); sg.setAttribute('role','radiogroup'); sg.setAttribute('aria-label',aria);
     opts.forEach(([v,t])=>{ const b=btn('op-segb'+(cur()===v?' on':''),t,()=>{ set(v); sg.querySelectorAll('.op-segb').forEach(x=>{ const on=x.dataset.v===String(cur()); x.classList.toggle('on',on); x.setAttribute('aria-checked',String(on)); }); }); b.dataset.v=String(v); b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(cur()===v)); sg.appendChild(b); });
@@ -25426,7 +25473,7 @@ const CXT={
     altar:{n:'Altar hundido',d:'Una serpiente de piedra en la linde del pantano. Sellado. Volver más adelante.'}
   },
   lugarExtra:{ moj:'Marcas de Hagen: «H · I» en los Prados, «H · II» en los Sauces, «H · III» en la Linde.' },
-  dsub:{cronica:'Crónica',nocierra:'Lo que no cierra',lugares:'Lugares',personajes:'Personajes',pendientes:'Pendientes'},
+  dsub:{cronica:'Crónica',nocierra:'Lo que no cierra',lugares:'Lugares',personajes:'Personajes',pendientes:'Pendientes',escritura:'Escritura sellada'},
   ahora:'Ahora', // pulido C02: objetivo del tramo en Pendientes (LINES.objetivo)
   // ---------- Afinidad ----------
   lvl:['Conocidos','Compañeros','Confianza','Lazos','Inseparables'],
@@ -25592,12 +25639,12 @@ function tabDiario(B){ cxFreshCheck();
   const nav=el('div','pz-col cx-dnav'); nav.appendChild(el('div','pz-cap','Diario de Ilian'));
   const subs=el('div','cx-subs'); subs.setAttribute('role','tablist');
   if(CXS.sub==='nocierra'&&!ncOn()) CXS.sub='cronica';
-  Object.keys(CXT.dsub).filter(s=>s!=='nocierra'||ncOn()).forEach(s=>{ const b=btn('cx-sub'+(CXS.sub===s?' on':''),CXT.dsub[s],()=>{ CXS.sub=s; renderPause(); const f=PZ.body.querySelector('.cx-sub.on'); if(f) f.focus({preventScroll:true}); }); b.setAttribute('role','tab'); b.setAttribute('aria-selected',String(CXS.sub===s)); if(CXS.sub===s) b.dataset.focus='1'; subs.appendChild(b); });
+  Object.keys(CXT.dsub).filter(s=>(s!=='nocierra'||ncOn())&&(s!=='escritura'||(typeof CAMPO!=='undefined'&&CAMPO.nLeidas()>0))).forEach(s=>{ const b=btn('cx-sub'+(CXS.sub===s?' on':''),CXT.dsub[s],()=>{ CXS.sub=s; renderPause(); const f=PZ.body.querySelector('.cx-sub.on'); if(f) f.focus({preventScroll:true}); }); b.setAttribute('role','tab'); b.setAttribute('aria-selected',String(CXS.sub===s)); if(CXS.sub===s) b.dataset.focus='1'; subs.appendChild(b); });
   nav.appendChild(subs);
   const lid=el('div','cx-lid'); { const cn=(G&&G.chap>1&&typeof ARC!=='undefined')?ARC.capInfo(G.chap):null; lid.appendChild(el('b',null,cn?'Capítulo '+cn.n:'Capítulo 1')); lid.appendChild(el('span',null,cn?cn.titulo:'El Contrato')); } lid.appendChild(el('small',null,(typeof STEPNAME!=='undefined'&&STEPNAME[G.cp])?('Ahora: '+STEPNAME[G.cp]):'')); nav.appendChild(lid);
   B.appendChild(nav);
   const page=el('div','pz-col cx-dpage'); const P=el('div','cx-page cx-paper'); page.appendChild(P); B.appendChild(page);
-  ({cronica:diaCronica,nocierra:diaNoCierra,lugares:diaLugares,personajes:diaPersonajes,pendientes:diaPendientes})[CXS.sub](P);
+  (({cronica:diaCronica,nocierra:diaNoCierra,lugares:diaLugares,personajes:diaPersonajes,pendientes:diaPendientes,escritura:P2=>{ if(typeof CAMPO!=='undefined') CAMPO.diario(P2); }})[CXS.sub]||diaCronica)(P);
 }
 // pulido C05: la elección del Cap. 1 sobre Severo (libre o cadena) se pisa en c2_registro (queda 'libre'); se guarda aparte para la Crónica
 function cxSeveroC1(){ const f=G&&G.flags; if(!f) return null; if(f.severoC1) return f.severoC1; return cxDone('c2_registro')?null:(f.severo||null); }
@@ -25656,7 +25703,7 @@ function arcObjText(k){ k=k||arcObjKey(); if(!k) return ''; const i=k.indexOf('.
 window.__LDC_OBJ={key:arcObjKey,text:arcObjText};
 function diaPendientes(P){ P.appendChild(el('h3','cx-h','Pendientes'));
   { const t=arcObjText(); if(t){ const e=cxEntry(P,'now'); const hh=el('div','cx-eh'); hh.appendChild(el('b',null,CXT.ahora||'Ahora')); e.appendChild(hh); e.appendChild(el('p',null,t)); } }
-  const L=cxTodos(); const ST={on:'En curso',done:'Hecho',fail:'Roto',late:'Se quedó atrás',pre:'Pendiente'};
+  const L=cxTodos().concat((()=>{ try{ return (typeof BAS!=='undefined'&&G&&G.bas)?BAS.todos():[]; }catch(e){ return []; } })()); const ST={on:'En curso',done:'Hecho',fail:'Roto',late:'Se quedó atrás',pre:'Pendiente'};
   L.forEach(o=>{ const e=cxEntry(P,'todo st-'+o.state); const hh=el('div','cx-eh'); hh.appendChild(el('i','cx-box')); hh.appendChild(el('b',null,o.n)); if(o.count) hh.appendChild(el('span','cx-count',o.count)); hh.appendChild(el('span','cx-st',ST[o.state]||'')); e.appendChild(hh);
     if(o.d) e.appendChild(el('p',null,o.d));
     if(o.list){ const ul=el('ul','cx-rooms'); o.list.forEach(x=>ul.appendChild(el('li',x==='???'?'unk':'',x))); e.appendChild(ul); } });
@@ -34881,6 +34928,724 @@ function carretaWho(){ try{ const ids=Object.keys(EQUIP.start||{}); Object.keys(
 }catch(e){ console.warn('carreta',e); } })();
 const CARRETA_OK=()=>!!(G&&G.party&&G.party.gaspar&&((G.chap||1)>=6));
 async function carretaOpen(who){ carretaWho(); if(!AUTO){ await say('gaspar','¡Abierta la carreta! Lo de siempre, y unas cositas que conseguí en la feria. Precio de amigo, que es como el de feria pero con sonrisa.','h'); hideDialog(); } await openShop('carreta'); }
+/* ==================== MÓDULO arco2/bastion_datos.js ==================== */
+/* ============================================================
+   v53 · EL BASTIÓN VIVO · DATOS (Hermes y Atenea). Solo datos y textos; la lógica está en arco2/bastion.js.
+   · PUESTOS: herrería, cocina, archivo y mesa de mando. Cada recluta suma 1 al rango del puesto (2 si es afín al oficio).
+   · EXPEDICIONES: grupos de 2 o 3 reclutas de la caravana que salen unos tramos de historia y vuelven con botín, experiencia y noticias.
+   · ENCARGOS: expediciones en tres tiempos (pedido → complicación con decisión → resolución).
+   · COMIDAS, OBRAS y TEMPLE de armas. NOTICIAS del tablón por capítulo (la sombra de Valdris, el rastro de Lina, ecos de lo decidido).
+   Canon: Bastión = Aster-Vel, templo de la casa borrada; Valdris (teniente de Varek, nunca muestra la cara, no remató a nadie en el Puente Viejo);
+   Lina, testigo de la Rosa que quiere volver a Molle (Cap. 7); el Regente y el enviado de guantes grises (Cap. 6).
+   ============================================================ */
+const BASD={
+  mats:{hierro:{n:'Hierro',d:'Lingotes y clavos viejos. Lo pide la forja.'},cuero:{n:'Cuero',d:'Cueros curtidos del juncal y del norte.'},hierbas:{n:'Hierbas',d:'Lo que crece en el patio y en el juncal. Lo pide la cocina.'},eter:{n:'Éter',d:'Polvo azul que brilla de noche. Lo piden el archivo y las obras.'}},
+  // puestos: afín = oficios que suman doble (regex sobre la clase) y nombres que lo son por historia
+  puestos:{
+    herreria:{n:'Herrería',ic:'sword',afin:/ingenier|guerrer|aut[oó]mata|exo|rompemuros/i,ids:['bram','dov','kett','nilo','holgar','darra','teo'],d:'Temple de armas. Con más gente, más niveles de temple y más barato.'},
+    cocina:{n:'Cocina',ic:'potion',afin:/monje|alquim|domador/i,ids:['agnes','gualterio','gaspar','ysa','noko'],d:'Comidas que duran unos combates. Con más gente, mejores platos.'},
+    archivo:{n:'Archivo',ic:'book',afin:/juez|mago|cl[eé]rigo|druida|invocador/i,ids:['severo','casimir','odo','erevan','ismena','hedda','tilo','clemence','yenna'],d:'El Libro de Lacre con pistas, las debilidades de los enemigos nuevos y las inscripciones.'},
+    mando:{n:'Mesa de mando',ic:'flag',afin:/lancer|caballer|explorador|cazador|arquer|centinela/i,ids:['maela','ewald','kiri','bataar','mirena','tessa','elowen','ansel','merith','faelan'],d:'Cupos de expedición y mejores probabilidades.'}},
+  rangos:['Cerrado','Básico','Básico','Bueno','Bueno','Maestro','Maestro'],
+  // rasgos de expedición por oficio (regex de clase → rasgo)
+  rasgos:[[/guerrer|escuder|caballer|lancer|p[uú]gil|monje|exo|aut[oó]mata|berserk|rompemuros|bestia/i,'fuerza'],[/ladr|explorador|cazador|arquer|centinela/i,'sigilo'],
+    [/mago|cl[eé]rigo|juez|druida|invocador|ingenier|alquim/i,'saber'],[/bardo|alquim|juez|monje|domador/i,'trato'],[/cazador|arquer|explorador|bestia|domador|centinela/i,'caza']],
+  rasgoN:{fuerza:'Fuerza',sigilo:'Sigilo',saber:'Saber',trato:'Trato',caza:'Caza'},
+  clases:{ ilian:'Explorador',nach:'Escudero de Guerra',maela:'Lancero',severo:'Juez',simona:'Guardiana',lina:'Espadachín',dov:'Ingeniero',ysa:'Bardo',bram:'Guerrero',tessa:'Arquero',odo:'Clérigo',zarpa:'Ladrón',
+    gaspar:'Alquimista',agnes:'Monje',darra:'Exo-Infante',mirena:'Cazador',teo:'Ingeniero',kett:'Autómata de Guerra',lamar:'Bardo',casimir:'Mago rojo',ewald:'Caballero',hedda:'Mago blanco',rocio:'Púgil',
+    nilo:'Guerrero',ismena:'Invocador',elowen:'Lancero',clemence:'Clérigo',faelan:'Centinela de Sylvaren',merith:'Arquero',holgar:'Rompemuros',ansel:'Caballero',wenna:'Ladrón',garmo:'Bestia',hoskel:'Bestia',
+    yenna:'Druida',noko:'Domador',tilo:'Mago negro',gualterio:'Guerrero',kiri:'Arquero',erevan:'Druida',bataar:'Lancero' },
+  // dónde aparece cada recluta (Libro de Lacre): tramo de la primera oportunidad, segundas oportunidades y si se puede perder
+  libro:{ maela:['prologo'],severo:['huida'],simona:['prologo'],dov:['c2_dov'],ysa:['c2_hollin'],odo:['c3_capilla'],bram:['c3_callejon'],tessa:['c3_salida','c7_feria'],gaspar:['c4_gaspar','c7_feria'],
+    zarpa:['c4_carrera',null,1],agnes:['c4_agnes'],darra:['c5_granja',null,1],mirena:['c6_murgo'],teo:['c6_teo','c8_d10_teo'],kett:['c6_pedestal'],lamar:['c6_viuda'],casimir:['c6_casimir'],
+    hedda:['c7_grano'],ewald:['c7_tresmolinos'],rocio:['c7_feria'],nilo:['c7_feria'],ismena:['c7_lumbre3'],elowen:['c7_entrega','c9_castel'],clemence:['c7_capilla','c9_castel'],merith:['c7_corteza','c9_castel'],
+    faelan:['c7_barcaza'],holgar:['c7_sal'],ansel:['c8_d1_nach'],wenna:['c8_d2_wenna'],garmo:['c8_d3_garmo','c9_vuelven'],tilo:['c8_d5_tilo'],hoskel:['c8_d7_hoskel'],lina:['c8_d9_molle',null,1],
+    yenna:['c8_d11_juncal'],noko:['c8_d14_noko','c9_vuelven'],gualterio:['c9_castel'],bataar:['c9_bataar'],kiri:['c9_halcon'],erevan:['c9_erevan'] },
+  // expediciones: cap [desde,hasta], dur en tramos, n integrantes, lvl recomendado, rasgos que ayudan, botín (oro, mats, items, gear) y xp (×nivel)
+  exp:[
+    {id:'juncal_lena',n:'Leña y cuero del juncal',cap:[6,7],dur:2,size:2,lvl:15,tags:['caza','fuerza'],oro:120,mats:{cuero:2,hierbas:3},items:{pocion:2},xp:0.9,
+      d:'El juncal da leña seca y cuero de anguilero al que sabe dónde mirar.',ok:'Vuelven embarrados hasta las rodillas, con la carga atada a una pértiga.',mal:'Volvieron con poco: el agua subió de noche.'},
+    {id:'claustro_bajo',n:'El claustro de abajo',cap:[6,9],dur:3,size:3,lvl:16,tags:['saber','sigilo'],oro:80,mats:{eter:2},items:{pluma:1},xp:1.1,noticia:'claustro',
+      d:'Debajo del claustro hay galerías inundadas que nadie bajó todavía.',ok:'Bajaron con sogas y una lámpara. Arriba traen polvo azul y una pluma que no se moja.',mal:'Los corredores de abajo se tragaron la lámpara. Subieron a tientas.'},
+    {id:'ruta_sal',n:'La ruta de la sal',cap:[6,7],dur:3,size:3,lvl:15,tags:['trato'],oro:320,mats:{hierro:2},xp:0.8,
+      d:'Las barcazas de sal pagan bien a quien las escolta hasta el vado.',ok:'Llegan con la paga entera y dos barras de hierro de yapa.',mal:'Un barquero se escapó sin pagar. Algo es algo.'},
+    {id:'tresmolinos_grano',n:'Grano para Tresmolinos',cap:[7,8],dur:2,size:2,lvl:18,tags:['trato','fuerza'],oro:150,mats:{hierbas:4},items:{tonico:1},xp:0.9,noticia:'tresmolinos',
+      d:'Tresmolinos todavía no se recupera. Ayudar a cargar los sacos se agradece con lo que haya.',ok:'Vuelven con harina en la ropa y un tarro de miel que nadie les cobró.',mal:'El molino sigue parado: no había qué moler.'},
+    {id:'forjas_hollin',n:'Las forjas frías de Hollin',cap:[7,8],dur:3,size:3,lvl:18,tags:['fuerza','saber'],oro:100,mats:{hierro:4},xp:1,
+      d:'Las forjas del camino de Hollin quedaron abandonadas. El hierro no se lo lleva nadie.',ok:'Traen clavos, una reja doblada y un yunque chico atado a la mula.',mal:'Una patrulla los hizo esconderse dos días en un pajar.'},
+    {id:'ojos_rosa',n:'Ojos sobre la Rosa',cap:[7,9],dur:3,size:2,lvl:19,tags:['sigilo'],oro:200,items:{bomba_eter:1},xp:1,noticia:'sombra',
+      d:'Seguir de lejos a una columna de la Rosa Ceniza. Mirar, contar y volver.',ok:'Volvieron con las cuentas de la columna y algo que no esperaban contar.',mal:'Los vieron. Corrieron hasta el pantano y ahí los perdieron.'},
+    {id:'camino_molle',n:'El camino de Molle',cap:[7,8],dur:3,size:3,lvl:19,tags:['sigilo','trato'],oro:90,mats:{hierbas:2},xp:1,noticia:'lina',
+      d:'Preguntar por Molle en los pueblos del camino. Sin espadas a la vista.',ok:'En una posada del camino alguien se acordaba de una chica de Molle.',mal:'Nadie quiso hablar. En el camino de Molle hay miedo.'},
+    {id:'cueros_norte',n:'Cueros del norte',cap:[8,9],dur:4,size:3,lvl:21,tags:['caza'],oro:180,mats:{cuero:5,hierro:2},xp:1.3,
+      d:'Los tramperos del norte cambian cueros por sal y por noticias.',ok:'Traen cueros de oso y un abrigo que huele a humo.',mal:'El trampero se fue antes de que llegaran.'},
+    {id:'mercado_castel',n:'El mercado de Castel Brenn',cap:[9,9],dur:2,size:2,lvl:22,tags:['trato'],oro:420,mats:{hierbas:3},items:{tonico:2},xp:0.8,noticia:'castel',
+      d:'Con el cerco roto, el mercado vuelve a abrir. Hay que vender lo que sobra y escuchar.',ok:'Vendieron todo y volvieron con la bolsa pesada.',mal:'Los precios del pan no dejan vender nada más.'},
+    {id:'halcones_estepa',n:'Halcones de la estepa',cap:[9,9],dur:3,size:3,lvl:23,tags:['caza','sigilo'],oro:160,mats:{eter:3,cuero:3},xp:1.2,
+      d:'Los nidos de la estepa guardan plumas y piedritas que brillan.',ok:'Vuelven con plumas largas y piedras con vetas azules.',mal:'El viento de la estepa los tuvo dos días bajo una manta.'},
+    {id:'papeles_ardes',n:'Papeles de Ardes',cap:[9,9],dur:4,size:3,lvl:23,tags:['saber','trato'],oro:140,mats:{eter:3},items:{pluma:1},xp:1.3,noticia:'ardes',
+      d:'En el paso de Ardes se cobra todo, también la información. Hay que comprarla bien.',ok:'Traen una copia de un registro de paso con sellos del Tribunal.',mal:'El copista pidió el doble. Volvieron con las manos vacías.'},
+    {id:'basalto',n:'Basalto de Valkhar',cap:[9,9],dur:4,size:3,lvl:24,tags:['fuerza'],oro:120,mats:{hierro:6},xp:1.4,
+      d:'Las canteras de basalto tienen vetas de hierro que los de Valkhar no explotan.',ok:'Bajan con hierro negro que suena como campana.',mal:'La nieve tapó la cantera antes de que llegaran.'}
+  ],
+  // encargos: pedido (texto del tablón), complicación (decisión al volver) y resolución por opción. req: rasgo que asegura la opción «fuerte».
+  enc:[
+    {id:'molinero',n:'El molinero sin piedra',cap:[7,8],dur:2,size:2,lvl:17,tags:['fuerza','trato'],de:'Un molinero de Tresmolinos',
+      pedido:'Su piedra de moler se partió con la quema. Dice que en la cantera vieja del juncal hay piedras sanas.',
+      comp:'En la cantera los esperaban tres hombres de un barón: «Esto es de mi señor». Piden doscientas coronas por la piedra.',
+      op:[{label:'Pagar las 200 coronas',cost:200,txt:'Pagaron. La piedra llegó entera y el molinero lloró arriba de ella.',premio:{obra:'molino'}},
+          {label:'Plantarse (Fuerza)',req:'fuerza',txt:'Nadie desenvainó. Los del barón miraron a los nuestros y se acordaron de un compromiso.',premio:{obra:'molino',oro:60}},
+          {label:'Dejarlo para otro día',txt:'Volvieron sin la piedra. El molinero dijo que esperaría.',premio:{}}],
+      fin:'El molino del Bastión ya muele: la cocina gasta la mitad de hierbas.'},
+    {id:'cartas_molle',n:'Cartas para Molle',cap:[7,8],dur:3,size:2,lvl:18,tags:['sigilo','trato'],de:'Un buhonero de paso',
+      pedido:'Vio a una chica de Molle con escolta de la Rosa. Lleva cartas para la familia y no se anima a ir solo.',
+      comp:'El mensajero de la Rosa que custodia el camino acepta una bolsa para mirar para otro lado. O se lo puede seguir hasta su puesto.',
+      op:[{label:'Pagar 120 y entregar las cartas',cost:120,txt:'Las cartas llegaron. La madre de Lina contestó con una línea: «Que vuelva».',premio:{noticia:'lina_carta',items:{pocion_mayor:1}}},
+          {label:'Seguir al mensajero (Sigilo)',req:'sigilo',txt:'Lo siguieron hasta una casa de postas. Ahí guardan a los testigos de la Rosa antes de cada juicio.',premio:{noticia:'lina_postas',oro:80}},
+          {label:'Volver con las cartas',txt:'El buhonero se guardó las cartas. «Otra vez será».',premio:{}}],
+      fin:'Hay una casa de postas donde la Rosa guarda a sus testigos.'},
+    {id:'sombra_puente',n:'La sombra del puente',cap:[7,9],dur:3,size:2,lvl:19,tags:['sigilo','caza'],de:'Una refugiada de Hollin',
+      pedido:'En la quema, un caballero negro le abrió paso a una carreta llena de chicos. No dijo nada. Ella quiere saber quién es.',
+      comp:'En el camino quedó un campamento chico, de uno solo. Una manta doblada, un fuego tapado con tierra y una daga clavada en un tronco.',
+      op:[{label:'Llevarse la daga',txt:'La daga es negra, sin marca. Pesa menos de lo que parece.',premio:{gear:'daga_ocaso'}},
+          {label:'Dejar todo como estaba',txt:'Dejaron todo como estaba. A la vuelta, alguien había atado una cinta roja en la rama de al lado.',premio:{noticia:'sombra_cinta',oro:60}}],
+      fin:'El caballero negro duerme solo y no deja huellas de caballo.'},
+    {id:'hierro_forja',n:'Hierro para la forja',cap:[6,8],dur:2,size:2,lvl:15,tags:['fuerza','saber'],de:'La herrería del Bastión',
+      pedido:'La forja del Bastión está viva pero sin hierro bueno. En el pantano hundieron un carro de la Rosa con lingotes.',
+      comp:'El carro está a media agua y lo cuidan dos anguileros que dicen haberlo encontrado primero.',
+      op:[{label:'Repartir con los anguileros',txt:'Mitad y mitad. Los anguileros prometieron avisar si ven otro.',premio:{mats:{hierro:3},noticia:'anguileros'}},
+          {label:'Sacarlo entero (Fuerza)',req:'fuerza',txt:'Lo sacaron entero con sogas y bueyes prestados. Los anguileros se llevaron las ruedas.',premio:{mats:{hierro:6}}}],
+      fin:'La forja tiene hierro para un buen rato.'},
+    {id:'libros_mojados',n:'Los libros mojados',cap:[6,9],dur:2,size:2,lvl:16,tags:['saber'],de:'El archivo del Bastión',
+      pedido:'Abajo del claustro hay estantes con libros hinchados de agua. Si no se secan esta semana, se pierden.',
+      comp:'Detrás de un estante caído hay una pared con escritura sellada. Solo Ilian la puede leer… y no salió de expedición.',
+      op:[{label:'Copiar la pared para Ilian',txt:'La copiaron con carbón en tres sábanas. Ilian la leyó a la noche.',premio:{inscripcion:'bas_claustro',mats:{eter:1}}},
+          {label:'Salvar los libros primero',txt:'Salvaron cuarenta libros. Severo los ordenó por fecha y por mentira.',premio:{archivo:1,oro:40}}],
+      fin:'El archivo tiene más papeles y una pared menos secreta.'},
+    {id:'halcon_ardes',n:'El halcón sin dueño',cap:[9,9],dur:2,size:2,lvl:22,tags:['caza','trato'],de:'Kiri',
+      pedido:'Un halcón herido llegó con un tubo de mensajes atado a la pata. El sello es de Ardes.',
+      comp:'El tubo se puede abrir sin romper el sello si se lo calienta. O se lo puede devolver al paso como está.',
+      op:[{label:'Abrirlo con cuidado',txt:'Es una lista de pasos cobrados. Dos llevan el sello del Tribunal y la misma fecha.',premio:{noticia:'ardes_lista',mats:{eter:2}}},
+          {label:'Devolverlo cerrado',txt:'En Ardes agradecieron la honradez con un salvoconducto y una bolsa.',premio:{oro:260,items:{tonico:1}}}],
+      fin:'En Ardes se cobra todo, también lo que se calla.'}
+  ],
+  // comidas de la cocina (rango mínimo, costo, efecto en combate, duración base en combates)
+  comidas:[
+    {id:'guiso',n:'Guiso de la Compañía',r:1,oro:60,mats:{hierbas:1},d:'PV máximos +12 %',fx:{pv:0.12}},
+    {id:'sopa',n:'Sopa de juncos',r:2,oro:70,mats:{hierbas:2},d:'Velocidad +10 %',fx:{vel:0.1}},
+    {id:'pan',n:'Pan de Tresmolinos',r:2,oro:80,mats:{hierbas:2},cap:7,d:'Empiezan con +100 de Ímpetu',fx:{imp:100}},
+    {id:'asado',n:'Asado de estepa',r:3,oro:120,mats:{cuero:1,hierbas:1},d:'Ataque y Magia +10 %',fx:{atk:0.1,mag:0.1}},
+    {id:'banquete',n:'Banquete del Bastión',r:5,oro:300,mats:{hierbas:3},d:'PV +8 %, Ataque y Magia +6 %, +60 de Ímpetu',fx:{pv:0.08,atk:0.06,mag:0.06,imp:60}}],
+  // obras: costo y efecto
+  obras:{
+    huerta:{n:'Huerta del patio',oro:600,mats:{},d:'+2 hierbas en cada visita y las comidas duran un combate más.'},
+    forja:{n:'Forja grande',oro:900,mats:{hierro:4},d:'+1 nivel de temple máximo y el temple sale 15 % más barato.'},
+    enfermeria:{n:'Enfermería',oro:700,mats:{hierbas:2},d:'Una Poción mayor de regalo en cada visita.'},
+    torre:{n:'Torre del halcón',oro:800,mats:{cuero:2},d:'Las expediciones vuelven un tramo antes y el tablón trae una noticia más.'},
+    cuartel:{n:'Cuartel',oro:1000,mats:{hierro:3,cuero:2},d:'+1 cupo de expedición y +25 % de experiencia en cada salida.'},
+    molino:{n:'Molino',oro:0,mats:{},oculta:true,d:'La cocina gasta la mitad de hierbas.'}},
+  // noticias del tablón: [cap mínimo, cap máximo, condición o null, texto]. Las de clave se desbloquean por expedición o encargo.
+  noticias:[
+    [6,6,null,'Los barones de Brenmoor mandan correos por el camino del juncal: nadie sabe si a Varek o al rey.'],
+    [6,7,null,'En la feria de Tresmolinos se dice que el Bastión «se prendió de noche». Algunos lo cuentan como milagro y otros como mala señal.'],
+    [6,9,'darra_entregada','En el camino del sur cuentan que la Rosa paseó a una mujer de brazo de hierro con cadenas. Dicen su nombre bajito: Darra.'],
+    [6,9,'darra_protegida','Una mujer con un brazo de placas defendió un carro de refugiados en el vado. «Una de las del Cuervo», dicen.'],
+    [6,9,'rec_darra','Una mujer con un brazo de placas defendió un carro de refugiados en el vado. «Una de las del Cuervo», dicen.'],
+    [7,7,null,'Un caballero negro se vio en Tresmolinos el día de la quema. No llevaba antorcha.'],
+    [7,8,null,'El rey Odran manda decir que la boda de Elowen sigue en pie. Varek no contestó.'],
+    [7,9,'refugiados_bastion','Los refugiados de Hollin plantaron coles en el patio. Agnes dice que si hay sopa, hay casa.'],
+    [8,8,null,'Las columnas de la Rosa se parten en dos: una al vado, otra al norte. Los barones no saben a cuál temerle.'],
+    [8,9,'molle_liberada','En Molle volvieron a abrir la panadería. Alguien dejó una hogaza en la puerta del Bastión con una cinta.'],
+    [9,9,null,'Valkhar baja de la estepa. En Castel Brenn el pan cuesta lo que una espada.'],
+    [9,9,'paso_ardes','El paso de Ardes cobra el doble a los que llevan sello del Tribunal. Nadie sabe quién dio la orden.'],
+    [9,9,'matias_reten','Un retén del Tribunal se quedó sin capitán. Los soldados dicen que «se fue a rezar» y no volvió.']],
+  noticiasClave:{
+    claustro:'En las galerías de abajo hay columnas sin nombre. Trece, si se cuentan las rotas.',
+    tresmolinos:'Tresmolinos manda decir que el próximo molino que se levante lleva el cuervo pintado.',
+    sombra:'La columna de la Rosa pasó al lado de un caballero solo, de negro, que no saludó a nadie. Ni los oficiales le hablaron.',
+    lina:'Una chica de Molle viaja con escolta de la Rosa de juicio en juicio. «La testigo», le dicen.',
+    lina_carta:'La madre de Lina mandó decir: «Que vuelva». Sin firma. En Molle nadie firma nada.',
+    lina_postas:'La Rosa guarda a sus testigos en una casa de postas antes de cada juicio. Siempre en una distinta.',
+    sombra_cinta:'Alguien ató una cinta roja en el camino del puente. Como si dijera: «te vi».',
+    anguileros:'Los anguileros del juncal avisan: cada luna se hunde un carro de la Rosa. Alguien les vende los caminos falsos.',
+    castel:'En el mercado de Castel Brenn se vende un mapa del Bastión. Mal dibujado, pero con la torre del cuervo.',
+    ardes:'En los registros de Ardes hay pasos pagados por el Tribunal el mismo día que el contrato del Cuervo Gris.',
+    ardes_lista:'Dos pasos de Ardes llevan el sello del Tribunal y la fecha del contrato del Puente Viejo.'},
+  // charla de los reclutas en el patio (genérica por puesto y por estado); %n = nombre
+  charla:{
+    herreria:['El hierro de acá es bueno. Lo que falta es tiempo para golpearlo.','Traeme el arma y te la devuelvo con filo para dos guerras.','La forja vieja tira bien. Los que la hicieron sabían de fuego.'],
+    cocina:['Si hay sopa, hay casa.','Probá esto. No preguntes qué es.','Con dos hierbas más le cambio la cara a este guiso.'],
+    archivo:['Este archivo tiene más mentiras que polillas. Y tiene muchas polillas.','Cada libro que secamos es una versión menos de la historia oficial.','Hay nombres tachados con tinta nueva en papeles viejos.'],
+    mando:['Con un cupo más, mandamos gente al norte.','Los caminos están marcados. Los que no, también.','La mesa es grande. Las noticias, más.'],
+    libre:['Nunca pensé que iba a tener una cama con paredes.','¿Hay algo para hacer? Me aburro con elegancia.','El Bastión cruje de noche. Como si se acordara de algo.','Acá se duerme con un ojo. Pero se duerme.','Si me necesitan en el grupo, estoy.'],
+    fuera:'Salió de expedición.'},
+  // primera visita
+  intro:[['maela','Bueno. Esto ya no es una ruina: es una casa con goteras.','h'],['severo','Una casa con puestos. Herrería, cocina, archivo y una mesa de mando. Cada uno donde sirva.','n'],
+    ['maela','Y los que no pelean hoy pueden salir de expedición. Que el Bastión trabaje mientras nosotros caminamos.','d'],['ilian','Y la Gran Puerta, al norte. Cuando haya que seguir, salimos por ahí.','t']],
+  campana:[['maela','Lejos del Bastión, pero la mesa viaja con nosotros: mapas, el halcón y lo que haya en la olla.','n']]
+};
+// armas que dan los encargos
+try{ if(typeof EQUIP!=='undefined'){ EQUIP.items.daga_ocaso={slot:'accesorio',kind:'daga',who:[],stats:{atk:8,cri:8,vel:3},tags:[],price:0,source:'unico',name:'s/d',desc:'s/d'};
+  if(typeof MENUTXT!=='undefined') MENUTXT.equip.daga_ocaso={name:'Daga del ocaso',desc:'ATQ +8, CRI +8, VEL +3. Negra, sin marca. Estaba clavada en un tronco, como esperando.'}; } }catch(e){ console.warn('basd',e); }
+// textos del dormitorio (POSADAS.restOpen con LINES.posada.bastion)
+try{ if(typeof LINES!=='undefined'){ LINES.posada=LINES.posada||{}; LINES.posada.bastion={nombre:'Dormitorios del Bastión',saludo:[[null,'Las camas son de paja nueva. Alguien dejó una manta doblada en cada una.']],again:[[null,'Los dormitorios del Bastión huelen a humo y a pan.']],
+  descanso:[[null,'El Bastión cruje despacio. Afuera, el pantano respira.']],salon:[],despedida:[],menu:{dormirGratis:'Descansar',grupo:'Grupo',guardar:'Guardar',salir:'Salir'}}; } }catch(e){}
+/* ==================== MÓDULO arco2/bastion.js ==================== */
+/* ============================================================
+   v53 · EL BASTIÓN VIVO · SISTEMAS Y MESA (Hefesto). Datos y textos en arco2/bastion_datos.js; la zona en arco2/bastion_zona.js.
+   Estado en G.bas (se guarda con la partida). Nada corre en '#prueba' (AUTO): sin G.bas, el combate y las fichas son idénticos.
+   · Puestos (herrería, cocina, archivo, mando): reclutas de la caravana asignados; rango = 1 por persona, 2 si es afín.
+   · Expediciones y encargos: salen con reclutas de la caravana y vuelven después de N tramos de historia (se cuentan por ORDER).
+   · Temple: +4 ATQ y +4 MAG por nivel en la ficha (envuelve stats). Comidas: efecto los próximos combates (BAS.battleStart).
+   · Archivo rango 3+: las debilidades de un enemigo nuevo se ven desde el primer turno (G.codex).
+   · Libro de Lacre: estado de cada recluta y pistas de los que faltan (rango 1+ del archivo: el tramo exacto).
+   API: BAS.open(modo) · BAS.returns() · BAS.battleStart(B) · BAS.battleEnd(B,res) · BAS.lock(id) · BAS.st() · BAS.rank(p)
+   ============================================================ */
+const BAS=(()=>{
+const D=BASD;
+const st=()=>{ if(!G) return null; if(!G.bas) G.bas={v:1,mats:{hierro:0,cuero:0,hierbas:0,eter:0},puestos:{herreria:[],cocina:[],archivo:[],mando:[]},obras:{},forja:{},comida:null,exp:[],hechas:{},enc:{},noticias:{},vistas:{},visitas:0,archivo:0,informe:[]}; return G.bas; };
+const chap=()=>(G&&G.chap)||1;
+const nm=id=>(typeof CHAR!=='undefined'&&CHAR[id]&&CHAR[id].name)||nameOf(id);
+const claseOf=id=>D.clases[id]||(()=>{ try{ return fichaData(id).clase||''; }catch(e){ return ''; } })();
+const rasgosOf=id=>{ const c=claseOf(id), out=[]; D.rasgos.forEach(([re,t])=>{ if(re.test(c)&&!out.includes(t)) out.push(t); }); if(id==='simona'&&!out.includes('caza')) out.push('caza'); if(!out.length) out.push('fuerza'); return out; };
+const NOJOB=['olaf'];
+const ids=()=>{ try{ return partyIds(); }catch(e){ return Object.keys((G&&G.party)||{}); } };
+const activos=()=>ids().filter(id=>!NOJOB.includes(id)).slice(0,PSIZE());
+const fuera=id=>{ const s=st(); return s?s.exp.find(e=>e.ids.includes(id)):null; };
+const puestoOf=id=>{ const s=st(); if(!s) return null; return Object.keys(s.puestos).find(k=>s.puestos[k].includes(id))||null; };
+const libres=()=>ids().filter(id=>!NOJOB.includes(id)&&!activos().includes(id)&&!fuera(id));
+const ordIdx=cp=>{ try{ const i=ORDER.indexOf(cp); return i<0?0:i; }catch(e){ return 0; } };
+const has=k=>{ try{ return ARC.has(k); }catch(e){ return false; } };
+const afin=(p,id)=>{ const P=D.puestos[p]; return P.ids.includes(id)||P.afin.test(claseOf(id)); };
+function rank(p){ const s=st(); if(!s) return 0; return Math.min(6,(s.puestos[p]||[]).reduce((a,id)=>a+(afin(p,id)?2:1),0)+(p==='archivo'?s.archivo|0:0)); }
+const obra=k=>{ const s=st(); return !!(s&&s.obras[k]); };
+// limpieza: el que entra al grupo activo deja el puesto; el que se fue de la partida deja todo
+function sanear(){ const s=st(); if(!s) return; const A=activos(), P=G.party||{};
+  Object.keys(s.puestos).forEach(k=>{ s.puestos[k]=s.puestos[k].filter(id=>P[id]&&!A.includes(id)&&!fuera(id)); });
+  s.exp.forEach(e=>{ e.ids=e.ids.filter(id=>P[id]||(G.away||{})[id]); }); s.exp=s.exp.filter(e=>e.ids.length); }
+function matsTxt(m){ return Object.keys(m||{}).filter(k=>m[k]).map(k=>m[k]+' '+D.mats[k].n.toLowerCase()).join(', '); }
+function canPay(oro,m){ const s=st(); if(G.oro<(oro||0)) return false; return Object.keys(m||{}).every(k=>(s.mats[k]|0)>=m[k]); }
+function pay(oro,m){ const s=st(); G.oro-=(oro||0); Object.keys(m||{}).forEach(k=>{ s.mats[k]=(s.mats[k]|0)-m[k]; }); }
+function gainMats(m,k){ const s=st(); const out={}; Object.keys(m||{}).forEach(x=>{ const n=Math.floor((m[x]|0)*(k==null?1:k)); if(n>0){ s.mats[x]=(s.mats[x]|0)+n; out[x]=n; } }); return out; }
+function giveItems(it,k){ const out={}; Object.keys(it||{}).forEach(x=>{ const n=Math.floor((it[x]|0)*(k==null?1:k)); if(n>0){ G.items[x]=(G.items[x]||0)+n; out[x]=n; } }); return out; }
+const itemN=k=>((typeof MENUTXT!=='undefined'&&MENUTXT.items&&MENUTXT.items[k])||{}).name||k;
+const gearN=k=>((typeof MENUTXT!=='undefined'&&MENUTXT.equip&&MENUTXT.equip[k])||{}).name||k;
+
+/* ---------- expediciones ---------- */
+const cupos=()=>{ const r=rank('mando'); return 1+(r>=3?1:0)+(r>=5?1:0)+(obra('cuartel')?1:0); };
+const durOf=e=>Math.max(1,(e.dur|0)-(obra('torre')?1:0));
+const encOf=id=>D.enc.find(e=>e.id===id);
+const expOf=id=>D.exp.find(e=>e.id===id)||encOf(id);
+function disponibles(){ const s=st(), c=chap(); const ok=e=>c>=e.cap[0]&&c<=e.cap[1]&&!s.hechas[e.id]&&!s.exp.some(x=>x.id===e.id);
+  return {exp:D.exp.filter(ok),enc:D.enc.filter(e=>ok(e)&&!s.enc[e.id])}; }
+function chance(e,team){ if(!team.length) return 0; const L=team.map(id=>(G.party[id]||{}).lvl||1), avg=L.reduce((a,b)=>a+b,0)/L.length;
+  let p=50+Math.max(-30,Math.min(20,(avg-e.lvl)*(avg>=e.lvl?3:6)));
+  const R=team.map(rasgosOf); (e.tags||[]).forEach(t=>{ const n=R.filter(r=>r.includes(t)).length; if(n) p+=12+(n-1)*4; });
+  p+=rank('mando')*2; if(team.length<e.size) p-=15*(e.size-team.length); return Math.max(15,Math.min(95,Math.round(p))); }
+function enviar(id,team){ const s=st(), e=expOf(id); if(!e||!team.length) return false; if(s.exp.length>=cupos()) return false;
+  team.forEach(x=>{ Object.keys(s.puestos).forEach(k=>{ s.puestos[k]=s.puestos[k].filter(y=>y!==x); }); });
+  s.exp.push({id,ids:team.slice(),start:ordIdx(G.cp),dur:durOf(e),p:chance(e,team),enc:!!encOf(id)}); sfx('seal'); return true; }
+const restan=x=>Math.max(0,x.dur-(ordIdx(G.cp)-x.start));
+function xpTo(m,k){ if(!m) return 0; const core=(()=>{ try{ const v=activos().map(i=>G.party[i]&&G.party[i].lvl||1); return v.reduce((a,b)=>a+b,0)/Math.max(1,v.length); }catch(e){ return m.lvl; } })();
+  const step=(EXP_TABLE[m.lvl+1]!=null?EXP_TABLE[m.lvl+1]:EXP_TABLE[m.lvl]+500)-(EXP_TABLE[m.lvl]||0); let g=Math.round(step*k*(m.lvl<core-2?1.5:1)*(obra('cuartel')?1.25:1)); m.exp+=g; const lv0=m.lvl;
+  while(EXP_TABLE[m.lvl+1]!=null&&m.exp>=EXP_TABLE[m.lvl+1]) m.lvl++; if(m.lvl>lv0){ const s2=stats(m); m.pv=s2.pv; m.pm=s2.pm; } return m.lvl-lv0; }
+// procesa las que volvieron: devuelve informes [{e,team,res,loot,lv,enc}]
+function returns(){ const s=st(); if(!s) return []; sanear(); const out=[];
+  s.exp.slice().forEach(x=>{ if(restan(x)>0) return; const e=expOf(x.id); s.exp=s.exp.filter(y=>y!==x); if(!e) return;
+    const r=Math.random()*100, res=r<x.p?'ok':(r<x.p+25?'parcial':'mal'), k=res==='ok'?1:(res==='parcial'?0.5:0.25);
+    const loot={oro:Math.round((e.oro||0)*k),mats:gainMats(e.mats,k),items:res==='mal'?{}:giveItems(e.items,res==='ok'?1:0.5)}; G.oro+=loot.oro;
+    if(res==='ok'&&e.noticia) s.noticias[e.noticia]=1;
+    const lv={}; x.ids.forEach(id=>{ const m=G.party[id]||(G.away||{})[id]; const n=xpTo(m,(e.xp||1)*(durOf(e)/2)*(res==='ok'?1:0.7)); if(n) lv[id]=n; });
+    if(x.enc) s.enc[e.id]='comp'; else s.hechas[e.id]=1;
+    out.push({id:e.id,e,team:x.ids,res,loot,lv,enc:x.enc}); });
+  return out; }
+function resolver(encId,opIdx,team){ const s=st(), e=encOf(encId); if(!e) return null; const o=e.op[opIdx]; if(!o) return null;
+  if(o.cost){ if(G.oro<o.cost) return {err:'No alcanzan las coronas.'}; G.oro-=o.cost; }
+  if(o.req&&!(team||[]).some(id=>rasgosOf(id).includes(o.req))) return {err:'Nadie del grupo de la expedición tiene '+D.rasgoN[o.req]+'.'};
+  const P=o.premio||{}, got=[]; if(P.oro){ G.oro+=P.oro; got.push(P.oro+' coronas'); } if(P.mats){ const m=gainMats(P.mats); if(matsTxt(m)) got.push(matsTxt(m)); }
+  if(P.items){ const it=giveItems(P.items); Object.keys(it).forEach(k=>got.push(it[k]+' '+itemN(k))); }
+  if(P.gear&&EQUIP.items[P.gear]){ EQUIP.items[P.gear].who=Object.keys(EQUIP.start||{}).concat(Object.keys(G.party)); gearAdd(P.gear); got.push(gearN(P.gear)); }
+  if(P.obra){ s.obras[P.obra]=1; got.push('obra: '+D.obras[P.obra].n); } if(P.noticia){ s.noticias[P.noticia]=1; got.push('noticia nueva en el tablón'); }
+  if(P.archivo){ s.archivo=(s.archivo|0)+P.archivo; got.push('archivo +1 de rango'); }
+  if(P.inscripcion&&typeof CAMPO!=='undefined'){ if(CAMPO.leer(P.inscripcion,true)) got.push('una inscripción nueva en el Diario'); }
+  s.enc[encId]='fin'; s.hechas[encId]=1; return {txt:o.txt,got,fin:e.fin}; }
+
+/* ---------- temple, comidas y obras ---------- */
+const templeMax=()=>{ const r=rank('herreria'); if(!r) return 0; return Math.min(5,1+Math.floor(r/2)+(obra('forja')?1:0)); };
+function templeCosto(id){ const s=st(), l=s.forja[id]|0, af=(s.puestos.herreria||[]).filter(x=>afin('herreria',x)).length; return {oro:Math.round(150*(l+1)*(obra('forja')?0.85:1)*(1-0.05*af)/10)*10,mats:{hierro:l+1}}; }
+function templar(id){ const s=st(); const c=templeCosto(id); if((s.forja[id]|0)>=templeMax()||!canPay(c.oro,c.mats)) return false; pay(c.oro,c.mats); s.forja[id]=(s.forja[id]|0)+1; sfx('seal'); return true; }
+{ const _st=stats; stats=function(m,over){ const r=_st(m,over); try{ const l=G&&G.bas&&G.bas.forja&&m&&G.bas.forja[m.id]; if(l){ r.atk+=4*l; r.mag+=4*l; } }catch(e){} return r; }; }
+const comidaCosto=c=>({oro:c.oro,mats:obra('molino')?Object.fromEntries(Object.entries(c.mats).map(([k,v])=>[k,k==='hierbas'?Math.ceil(v/2):v])):c.mats});
+function cocinar(cid){ const s=st(), c=D.comidas.find(x=>x.id===cid); if(!c||rank('cocina')<c.r||(c.cap&&chap()<c.cap)) return false; const k=comidaCosto(c); if(!canPay(k.oro,k.mats)) return false;
+  pay(k.oro,k.mats); s.comida={id:cid,left:3+(obra('huerta')?1:0)}; sfx('heal'); return true; }
+function construir(k){ const s=st(), O=D.obras[k]; if(!O||s.obras[k]||!canPay(O.oro,O.mats)) return false; pay(O.oro,O.mats); s.obras[k]=1; sfx('seal'); return true; }
+// al empezar cada combate (combate_logica: runBattle)
+function battleStart(B){ const s=G&&G.bas; if(AUTO||!s) return;
+  if(s.comida&&s.comida.left>0){ const c=D.comidas.find(x=>x.id===s.comida.id); if(c){ const f=c.fx; B.units.filter(u=>u.side==='p').forEach(u=>{
+      if(f.pv){ const k=1+f.pv; u.pvMax=Math.round(u.pvMax*k); u.pv=Math.round(u.pv*k); } if(f.atk) u.atk=Math.round(u.atk*(1+f.atk)); if(f.mag) u.mag=Math.round(u.mag*(1+f.mag)); if(f.vel) u.vel=Math.round(u.vel*(1+f.vel));
+      if(f.imp) u.imp=Math.min(300,(u.imp|0)+f.imp); }); B.comida=c.n; } s.comida.left--; if(s.comida.left<=0) s.comida=null; }
+  if(rank('archivo')>=3) B.units.filter(u=>u.side==='e').forEach(u=>{ try{ const c=codexEnemy(u.key), w=(ENEMY[u.key]&&ENEMY[u.key].weak)||[]; w.forEach(x=>{ if(!c.weak.includes(x)) c.weak.push(x); }); }catch(e){} }); }
+// el grupo: los de expedición no pueden entrar al grupo activo
+function lock(id){ const x=fuera(id); return x?nm(id)+' está de expedición: vuelve en '+restan(x)+' tramo'+(restan(x)===1?'':'s')+'.':null; }
+
+/* ---------- noticias ---------- */
+function noticias(){ const s=st(), c=chap(), out=[];
+  D.noticias.forEach(([a,b,cond,t],i)=>{ if(c<a||c>b) return; if(cond&&!has(cond)) return; if(out.some(o=>o.t===t)) return; out.push({k:'n'+i,t}); });
+  Object.keys(s.noticias).forEach(k=>{ if(D.noticiasClave[k]) out.push({k,t:D.noticiasClave[k],clave:true}); });
+  if(obra('torre')&&c>=7) out.push({k:'torre'+c,t:'El halcón de la torre trae siempre lo mismo: humo al norte y gente que pregunta por el Cuervo.'});
+  return out; }
+function noticiasNuevas(){ const s=st(); return noticias().filter(n=>!s.vistas[n.k]).length; }
+
+/* ---------- Libro de Lacre ---------- */
+function libro(){ const out=[]; const P=G.party||{}, A=G.away||{}; const met=(G.flags&&G.flags.met)||{};
+  const stepCap=sp=>{ try{ const t=ARC.partOf(sp); const m=/Cap[ií]tulo (\d+)/.exec(t||''); return m?+m[1]:1; }catch(e){ return 1; } };
+  Object.keys(D.libro).forEach(id=>{ const [a,b,perd]=D.libro[id]; const c0=a?stepCap(a):1;
+    let estado='pend'; if(P[id]) estado=activos().includes(id)?'grupo':(fuera(id)?'fuera':(puestoOf(id)?'puesto':'caravana')); else if(A[id]) estado='separado';
+    const pasado=a&&ordIdx(G.cp)>ordIdx(a)+1&&estado==='pend'; out.push({id,estado,cap:c0,step:a,second:b,perd:!!perd,pasado,visto:!!met[id]||!!P[id]||!!A[id]}); });
+  return out; }
+
+/* ---------- la Mesa (panel) ---------- */
+let MS={tab:'expediciones',sel:null,team:[],modo:'bastion'};
+const TABS=[['expediciones','Expediciones','flag'],['puestos','Puestos','swap'],['herreria','Herrería','sword'],['cocina','Cocina','potion'],['obras','Obras','shield'],['tablon','Tablón','feather'],['libro','Libro de Lacre','book']];
+function css(){ if(document.getElementById('bas-css')) return; const s=document.createElement('style'); s.id='bas-css'; s.textContent=`
+#bastion .pz-body{display:flex;flex-direction:column;gap:10px}
+.bs-tabs{display:flex;gap:4px;flex-wrap:wrap;flex:0 0 auto}.bs-tab{padding:6px 12px;font-size:14px}.bs-tab.on{background:linear-gradient(#5a4222,#3a2a14);border-color:var(--au);color:#ffe7b0}
+.bs-tab .bdg{display:inline-block;min-width:16px;margin-left:6px;padding:0 5px;border-radius:9px;background:#b8402f;color:#fff;font-size:11px;line-height:16px}
+.bs-mats{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.bs-mat{display:flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid rgba(201,163,90,.35);border-radius:12px;font-size:12px;background:rgba(0,0,0,.25)}
+.bs-mat i{width:9px;height:9px;border-radius:50%;display:inline-block}.bs-mat b{color:#ffe7b0}
+.bs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;min-height:0;flex:1 1 auto}
+.bs-col{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;padding-right:2px}
+.bs-card{display:block;height:auto;min-height:0;white-space:normal;flex:0 0 auto;border:1px solid rgba(201,163,90,.28);border-radius:8px;padding:8px 10px;background:linear-gradient(rgba(40,28,16,.55),rgba(20,14,8,.55));text-align:left}
+.bs-card.sel{border-color:var(--au);box-shadow:0 0 0 1px rgba(224,184,96,.4) inset}.bs-card.dim{opacity:.55}
+.bs-card h4{margin:0 0 2px;font:600 15px Alegreya,Georgia,serif;color:#f4e8c8;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.bs-card p{margin:2px 0;font-size:13px;line-height:1.35;color:#d9ccb0}.bs-card small{color:#bfae8a}
+.bs-tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;border:1px solid rgba(201,163,90,.4);margin:2px 3px 0 0;color:#e8d6a8}
+.bs-tag.ok{border-color:#7fbf6a;color:#bfe6a8}.bs-tag.enc{border-color:#c98a5a;color:#f0c49a}.bs-tag.warn{border-color:#c95a5a;color:#f0a8a8}
+.bs-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.bs-p{flex:0 0 auto;display:flex;gap:8px;align-items:center;padding:4px 6px;border:1px solid rgba(201,163,90,.22);border-radius:8px;background:rgba(0,0,0,.22);text-align:left;min-height:52px}
+.bs-p.on{border-color:var(--au);background:rgba(120,84,30,.35)}.bs-p.off{opacity:.45}
+.bs-p .pzhead{flex:0 0 auto;border-radius:6px}.bs-p b{display:block;font-size:13px;color:#f4e8c8}.bs-p small{display:block;font-size:11px;color:#bfae8a}
+.bs-meter{height:8px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;border:1px solid rgba(201,163,90,.3)}.bs-meter i{display:block;height:100%;background:linear-gradient(90deg,#b8402f,#e0b860 55%,#7fbf6a)}
+.bs-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bs-go{padding:7px 14px;border:1px solid rgba(201,163,90,.45);border-radius:6px;background:linear-gradient(#3a2a18,#24180c);color:#f4e8c8;font:600 14px Alegreya,Georgia,serif;cursor:pointer;margin-top:4px}.bs-go.primary{background:linear-gradient(#7a5a2a,#4a3216);border-color:#e0b860;color:#fff3d0}.bs-go[disabled]{opacity:.45;cursor:default}.bs-go:focus-visible{outline:2px solid #e0b860}
+.bs-rank{display:flex;gap:3px}.bs-rank i{width:10px;height:10px;border-radius:2px;background:rgba(255,255,255,.12)}.bs-rank i.on{background:#e0b860}
+.bs-news{border-left:3px solid rgba(201,163,90,.5);padding:6px 10px;background:rgba(0,0,0,.2);border-radius:0 6px 6px 0;font:14px/1.4 Alegreya,Georgia,serif;color:#e6dcc4}
+.bs-news.new{border-left-color:#e0b860}.bs-news.clave{border-left-color:#9b6be0}
+.bs-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.bs-lb{border:1px solid rgba(201,163,90,.25);border-radius:8px;padding:6px;text-align:center;background:rgba(0,0,0,.22);display:flex;flex-direction:column;align-items:center;gap:2px}
+.bs-lb b{font-size:13px;color:#f4e8c8}.bs-lb small{font-size:11px;color:#bfae8a;line-height:1.25}.bs-lb.pend{opacity:.8}.bs-lb.pend .q{font:600 28px 'Marcellus SC',Georgia,serif;color:#7a6a4a;height:48px;line-height:48px}
+.bs-inf{display:flex;flex-direction:column;gap:8px}.bs-res-ok{color:#bfe6a8}.bs-res-parcial{color:#f0d890}.bs-res-mal{color:#f0a8a8}
+body:not(.wide) .bs-grid{grid-template-columns:1fr}
+body.land .bs-card p{font-size:12px}body.land .bs-tab{padding:4px 8px;font-size:12px}body.land #bastion .pz-title{font-size:15px;white-space:nowrap}body.land .bs-mat span{display:none}body.land .bs-mat{padding:1px 6px}body.land .bs-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}body.land .bs-tab{flex:0 0 auto}body.land .bs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}body.land #bastion .pz-body{gap:6px}body.land .bs-p{min-height:44px}body.land .bs-card{padding:6px 8px}`; document.head.appendChild(s); }
+const MCOL={hierro:'#9aa4b0',cuero:'#a8764a',hierbas:'#6faa4e',eter:'#6fa8e8'};
+function matsBox(){ const s=st(), w=el('div','bs-mats'); Object.keys(D.mats).forEach(k=>{ const m=el('span','bs-mat'); m.title=D.mats[k].d; const i=el('i'); i.style.background=MCOL[k]; m.appendChild(i); m.appendChild(el('span',null,D.mats[k].n)); m.appendChild(el('b',null,String(s.mats[k]|0))); w.appendChild(m); }); return w; }
+function rankBox(n){ const w=el('span','bs-rank'); for(let i=0;i<6;i++) w.appendChild(el('i',i<n?'on':null)); w.title='Rango '+n+' · '+D.rangos[n]; return w; }
+function person(id,o){ o=o||{}; const m=G.party[id]||(G.away||{})[id]; const b=btn('bs-p'+(o.on?' on':'')+(o.off?' off':''),null,o.fn||null,{disabled:!!o.disabled&&!o.fn}); b.dataset.nav='1';
+  try{ b.appendChild(headCanvas(id,40,40)); }catch(e){} const t=el('span'); t.appendChild(el('b',null,nm(id)+(m?' · Nv. '+m.lvl:''))); t.appendChild(el('small',null,o.sub!=null?o.sub:rasgosOf(id).map(r=>D.rasgoN[r]).join(' · '))); b.appendChild(t); return b; }
+function lootTxt(l){ const a=[]; if(l.oro) a.push(l.oro+' coronas'); const m=matsTxt(l.mats); if(m) a.push(m); Object.keys(l.items||{}).forEach(k=>a.push(l.items[k]+' '+itemN(k))); return a.join(', ')||'nada'; }
+
+function open(modo,tab){ return new Promise(res=>{ if(AUTO||!G){ res(); return; } css(); st(); sanear(); MS.modo=modo||'bastion'; if(tab){ MS.tab=tab; MS.sel=null; MS.team=[]; } if(MS.modo==='campana'&&['puestos','herreria'].includes(MS.tab)) MS.tab='expediciones';
+  const L=mkLayer('bastion','Mesa del Bastión'); const close=()=>{ dropLayer(L); res(); }; L._close=close;
+  const head=el('div','pz-head'); head.appendChild(el('div','pz-title',MS.modo==='campana'?'Mesa de campaña':'Mesa del Bastión')); head.appendChild(el('div','pz-sp')); const mb=el('div'); head.appendChild(mb); head.appendChild(goldBox()); head.appendChild(btn('pz-x','Salir',close)); L.appendChild(head);
+  const body=el('div','pz-body'); L.appendChild(body);
+  const render=()=>{ body.innerHTML=''; mb.innerHTML=''; mb.appendChild(matsBox()); try{ L.querySelector('.pz-gold b').textContent=String(G.oro); }catch(e){}
+    const tabs=el('div','bs-tabs'); TABS.forEach(([k,n])=>{ const off=MS.modo==='campana'&&(k==='puestos'||k==='herreria'); const b=btn('bs-tab'+(MS.tab===k?' on':''),n,()=>{ MS.tab=k; MS.sel=null; MS.team=[]; render(); },{disabled:off});
+      if(k==='tablon'){ const n2=noticiasNuevas(); if(n2) b.appendChild(el('span','bdg',String(n2))); } if(k==='expediciones'){ const d=disponibles(); const n2=d.exp.length+d.enc.length; if(n2&&st().exp.length<cupos()) b.appendChild(el('span','bdg',String(n2))); }
+      if(off) b.title='Queda en el Bastión'; tabs.appendChild(b); }); body.appendChild(tabs);
+    ({expediciones:tExp,puestos:tPuestos,herreria:tForja,cocina:tCocina,obras:tObras,tablon:tTablon,libro:tLibro})[MS.tab](body,render);
+    const f=body.querySelector('.bs-tab.on'); if(f&&!L._f){ L._f=1; f.focus({preventScroll:true}); } };
+  render(); }); }
+
+function tExp(B,R){ const s=st(), d=disponibles(), grid=el('div','bs-grid'), L=el('div','bs-col'), Rt=el('div','bs-col'); grid.appendChild(L); grid.appendChild(Rt); B.appendChild(grid);
+  L.appendChild(el('div','pz-cap','En curso · '+s.exp.length+' / '+cupos()+' cupos'));
+  if(!s.exp.length) L.appendChild(el('p','pz-hint','Nadie afuera. Los de la caravana pueden salir mientras el grupo sigue la historia.'));
+  s.exp.forEach(x=>{ const e=expOf(x.id); const c=el('div','bs-card'); const h=el('h4'); h.appendChild(el('span',null,e?e.n:x.id)); h.appendChild(el('small',null,restan(x)?'vuelve en '+restan(x)+' tramo'+(restan(x)===1?'':'s'):'vuelve ya')); c.appendChild(h);
+    c.appendChild(el('p',null,x.ids.map(nm).join(', ')+' · '+x.p+' % de éxito')); L.appendChild(c); });
+  L.appendChild(el('div','pz-cap','Disponibles'));
+  const list=d.enc.map(e=>[e,true]).concat(d.exp.map(e=>[e,false]));
+  if(!list.length) L.appendChild(el('p','pz-hint','No hay salidas nuevas en este capítulo.'));
+  if(!MS.sel&&list.length) MS.sel=list[0][0].id;
+  list.forEach(([e,isEnc])=>{ const c=btn('bs-card'+(MS.sel===e.id?' sel':''),null,()=>{ MS.sel=e.id; MS.team=[]; R(); }); const h=el('h4'); h.appendChild(el('span',null,e.n)); h.appendChild(el('small',null,durOf(e)+' tramos · '+e.size+' pers.')); c.appendChild(h);
+    const p=el('p'); if(isEnc) p.appendChild(el('span','bs-tag enc','Encargo')); (e.tags||[]).forEach(t=>p.appendChild(el('span','bs-tag',D.rasgoN[t]))); p.appendChild(el('span','bs-tag','Nv. '+e.lvl)); c.appendChild(p); L.appendChild(c); });
+  const e=expOf(MS.sel); if(!e||s.hechas[e.id]){ Rt.appendChild(el('p','pz-hint','Elegí una salida de la lista.')); return; }
+  const isEnc=!!encOf(e.id); const c=el('div','bs-card'); c.appendChild(el('h4',null,e.n)); if(isEnc){ c.appendChild(el('p',null,'Lo pide: '+e.de+'.')); c.appendChild(el('p',null,e.pedido)); } else c.appendChild(el('p',null,e.d));
+  const lt=[]; if(e.oro) lt.push('hasta '+e.oro+' coronas'); const mt=matsTxt(e.mats); if(mt) lt.push(mt); Object.keys(e.items||{}).forEach(k=>lt.push(e.items[k]+' '+itemN(k))); if(e.noticia) lt.push('noticias');
+  c.appendChild(el('p',null,isEnc?'Al volver hay que decidir algo. El premio depende de eso.':'Botín: '+(lt.join(', ')||'experiencia')+'.')); Rt.appendChild(c);
+  const pool=libres(); const team=MS.team.filter(id=>pool.includes(id)); MS.team=team;
+  Rt.appendChild(el('div','pz-cap','Quiénes van · '+team.length+' / '+e.size));
+  if(!pool.length) Rt.appendChild(el('p','pz-hint','No hay nadie libre en la caravana: los del grupo activo no salen, y los de los puestos tampoco mientras estén ahí.'));
+  const ppl=el('div','bs-people'); pool.forEach(id=>{ const on=team.includes(id), pu=puestoOf(id); const sub=rasgosOf(id).map(r=>((e.tags||[]).includes(r)?'★ ':'')+D.rasgoN[r]).join(' · ')+(pu?' · '+D.puestos[pu].n:'');
+    ppl.appendChild(person(id,{on,sub,fn:()=>{ if(on) MS.team=team.filter(x=>x!==id); else if(team.length<e.size) MS.team=team.concat([id]); else { toast('Ya son '+e.size+'. Sacá a alguien primero.'); return; } R(); }})); }); Rt.appendChild(ppl);
+  const p=chance(e,team); const row=el('div','bs-row'); row.appendChild(el('span',null,'Éxito estimado: ')); row.appendChild(el('b',null,p+' %')); const mt2=el('div','bs-meter'); mt2.style.flex='1 1 120px'; const bar=el('i'); bar.style.width=p+'%'; mt2.appendChild(bar); row.appendChild(mt2); Rt.appendChild(row);
+  const lleno=s.exp.length>=cupos(); const go=btn('bs-go primary',lleno?'Sin cupos libres':'Enviar la expedición',()=>{ if(!team.length){ toast('Elegí quiénes van.'); return; } if(enviar(e.id,team)){ toast(team.map(nm).join(', ')+' salen: '+e.n+'.',2400); MS.sel=null; MS.team=[]; R(); } },{disabled:lleno||!team.length}); Rt.appendChild(go);
+  if(team.some(id=>puestoOf(id))) Rt.appendChild(el('p','pz-hint','Los que dejan un puesto vuelven a la caravana al regresar.')); }
+
+function tPuestos(B,R){ const s=st(), grid=el('div','bs-people'); grid.style.gridTemplateColumns='repeat(auto-fill,minmax(240px,1fr))'; B.appendChild(grid);
+  Object.keys(D.puestos).forEach(k=>{ const P=D.puestos[k], c=el('div','bs-card'); const h=el('h4'); h.appendChild(el('span',null,P.n)); h.appendChild(rankBox(rank(k))); c.appendChild(h);
+    c.appendChild(el('p',null,P.d)); c.appendChild(el('small',null,'Rango '+rank(k)+' · '+D.rangos[rank(k)]+efPuesto(k)));
+    (s.puestos[k]||[]).forEach(id=>c.appendChild(person(id,{sub:(afin(k,id)?'★ afín · ':'')+'tocá para sacarlo',fn:()=>{ s.puestos[k]=s.puestos[k].filter(x=>x!==id); R(); }})));
+    if((s.puestos[k]||[]).length<3){ const cand=libres().filter(id=>!puestoOf(id)&&id!=='simona'); if(cand.length){ const sel=el('select','pz-sel'); sel.appendChild(new Option('Asignar a…',''));
+        cand.sort((a,b)=>(afin(k,b)?1:0)-(afin(k,a)?1:0)).forEach(id=>sel.appendChild(new Option(nm(id)+(afin(k,id)?' ★':''),id)));
+        sel.addEventListener('change',()=>{ if(sel.value){ s.puestos[k].push(sel.value); sfx('seal'); R(); } }); c.appendChild(sel); } else c.appendChild(el('small',null,' · Nadie libre en la caravana.')); }
+    grid.appendChild(c); });
+  B.appendChild(el('p','pz-hint','Los del grupo activo no atienden puestos. ★ = afín por oficio: suma doble.')); }
+function efPuesto(k){ const r=rank(k); if(k==='herreria') return r?' · temple hasta +'+templeMax():' · sin herrero no hay temple';
+  if(k==='cocina') return r?' · platos de rango '+r:' · sin cocinero no hay comidas'; if(k==='archivo') return r>=3?' · pistas exactas y debilidades a la vista':(r?' · pistas exactas en el Libro':'');
+  if(k==='mando') return ' · '+cupos()+' cupo'+(cupos()===1?'':'s')+' de expedición'; return ''; }
+
+function tForja(B,R){ const s=st(), mx=templeMax(); B.appendChild(el('div','pz-cap','Temple de armas · máximo +'+mx+(obra('forja')?' (forja grande)':'')));
+  if(!mx){ B.appendChild(el('p','pz-hint','La forja está fría: asigná a alguien en Puestos › Herrería.')); return; }
+  const g=el('div','bs-people'); g.style.gridTemplateColumns='repeat(auto-fill,minmax(250px,1fr))';
+  ids().filter(id=>!NOJOB.includes(id)&&id!=='simona').forEach(id=>{ const l=s.forja[id]|0, c=templeCosto(id), eq=(G.equip&&G.equip[id])||{}; const arma=eq.arma||eq.arma2; const card=el('div','bs-card');
+    const h=el('h4'); h.appendChild(el('span',null,nm(id))); h.appendChild(el('small',null,'+'+l+' / +'+mx)); card.appendChild(h); card.appendChild(el('p',null,(arma?gearN(arma):'Sin arma')+' · ATQ y MAG +'+(4*l)));
+    const can=l<mx&&canPay(c.oro,c.mats); card.appendChild(btn('bs-go'+(can?' primary':''),l>=mx?'Temple al máximo':'Templar · '+c.oro+' cor. · '+c.mats.hierro+' hierro',()=>{ if(templar(id)){ toast(nm(id)+': arma templada a +'+(l+1)+'.'); R(); } else toast('Falta oro o hierro.'); },{disabled:l>=mx}));
+    g.appendChild(card); }); B.appendChild(g); }
+
+function tCocina(B,R){ const s=st(), r=rank('cocina'); B.appendChild(el('div','pz-cap','Cocina · rango '+r+(obra('molino')?' · molino (mitad de hierbas)':'')+(obra('huerta')?' · huerta (+1 combate)':'')));
+  if(s.comida){ const c=D.comidas.find(x=>x.id===s.comida.id); B.appendChild(el('div','bs-news new',(c?c.n:'')+' · quedan '+s.comida.left+' combate'+(s.comida.left===1?'':'s')+'. Cocinar otro plato lo reemplaza.')); }
+  if(!r&&MS.modo!=='campana'){ B.appendChild(el('p','pz-hint','La olla está vacía: asigná a alguien en Puestos › Cocina.')); return; }
+  const rr=MS.modo==='campana'?Math.max(r,1):r; const g=el('div','bs-people'); g.style.gridTemplateColumns='repeat(auto-fill,minmax(250px,1fr))';
+  D.comidas.forEach(c=>{ const k=comidaCosto(c), lock=rr<c.r||(c.cap&&chap()<c.cap); const card=el('div','bs-card'+(lock?' dim':'')); const h=el('h4'); h.appendChild(el('span',null,c.n)); h.appendChild(el('small',null,'rango '+c.r)); card.appendChild(h);
+    card.appendChild(el('p',null,c.d+' · '+(3+(obra('huerta')?1:0))+' combates')); card.appendChild(el('small',null,k.oro+' coronas'+(matsTxt(k.mats)?' · '+matsTxt(k.mats):'')));
+    if(!lock) card.appendChild(btn('bs-go primary','Cocinar',()=>{ if(cocinar(c.id)) { toast(c.n+': listo para los próximos combates.',2200); R(); } else toast('Faltan coronas o ingredientes.'); })); g.appendChild(card); }); B.appendChild(g); }
+
+function tObras(B,R){ const s=st(); B.appendChild(el('div','pz-cap','Obras del Bastión'+(MS.modo==='campana'?' · se encargan por carta a Gualterio':'')));
+  const g=el('div','bs-people'); g.style.gridTemplateColumns='repeat(auto-fill,minmax(250px,1fr))';
+  Object.keys(D.obras).forEach(k=>{ const O=D.obras[k]; if(O.oculta&&!s.obras[k]) return; const hecha=!!s.obras[k], can=canPay(O.oro,O.mats); const c=el('div','bs-card'+(hecha?' sel':'')); const h=el('h4'); h.appendChild(el('span',null,O.n)); h.appendChild(el('small',null,hecha?'Hecha':O.oro+' cor.'+(matsTxt(O.mats)?' · '+matsTxt(O.mats):''))); c.appendChild(h);
+    c.appendChild(el('p',null,O.d)); if(!hecha) c.appendChild(btn('bs-go'+(can?' primary':''),'Construir',()=>{ if(construir(k)){ toast(O.n+': obra terminada.',2200); R(); } else toast('Faltan coronas o materiales.'); })); g.appendChild(c); }); B.appendChild(g); }
+
+function tTablon(B,R){ const s=st(), L=noticias(); B.appendChild(el('div','pz-cap','Tablón · noticias del camino'));
+  if(!L.length) B.appendChild(el('p','pz-hint','Sin novedades.')); L.forEach(n=>{ B.appendChild(el('div','bs-news'+(s.vistas[n.k]?'':' new')+(n.clave?' clave':''),n.t)); });
+  setTimeout(()=>{ L.forEach(n=>{ s.vistas[n.k]=1; }); },400);
+  const d=disponibles(); if(d.enc.length){ B.appendChild(el('div','pz-cap','Encargos clavados en el tablón')); d.enc.forEach(e=>{ const c=btn('bs-card',null,()=>{ MS.tab='expediciones'; MS.sel=e.id; R(); }); c.appendChild(el('h4',null,e.n)); c.appendChild(el('p',null,e.de+': '+e.pedido)); B.appendChild(c); }); } }
+
+function tLibro(B,R){ const L=libro(), ar=rank('archivo'); const n=L.filter(x=>x.estado!=='pend').length; B.appendChild(el('div','pz-cap','Libro de Lacre · '+n+' / '+L.length+' sellos'+(ar?'':' · con alguien en el archivo, las pistas dicen el lugar')));
+  const g=el('div','bs-lib'); const EST={grupo:'En el grupo',caravana:'En la caravana',puesto:'En un puesto',fuera:'De expedición',separado:'Lejos por ahora',pend:''};
+  L.forEach(x=>{ const c=el('div','bs-lb'+(x.estado==='pend'?' pend':''));
+    if(x.estado!=='pend'||x.visto){ try{ c.appendChild(headCanvas(x.id,48,48)); }catch(e){} c.appendChild(el('b',null,x.estado==='pend'&&!x.visto?'???':nm(x.id))); }
+    else { c.appendChild(el('span','q','?')); c.appendChild(el('b',null,'???')); }
+    if(x.estado!=='pend'){ c.appendChild(el('small',null,EST[x.estado]+(x.estado==='puesto'?' · '+D.puestos[puestoOf(x.id)].n:''))); }
+    else { const pista=x.cap>chap()?'Más adelante':('Capítulo '+x.cap+(ar&&x.step&&typeof STEPNAME!=='undefined'&&STEPNAME[x.step]?' · «'+STEPNAME[x.step]+'»':'')); c.appendChild(el('small',null,pista));
+      if(x.pasado){ if(x.second) c.appendChild(el('span','bs-tag ok','Segunda oportunidad: Cap. '+(()=>{ try{ return (/Cap[ií]tulo (\d+)/.exec(ARC.partOf(x.second))||[])[1]||'?'; }catch(e){ return '?'; } })())); else if(x.perd) c.appendChild(el('span','bs-tag warn','Se puede haber perdido')); } else if(x.perd&&x.cap<=chap()) c.appendChild(el('span','bs-tag warn','Se puede perder')); }
+    g.appendChild(c); }); B.appendChild(g); }
+
+// informe al volver: lista de lo que trajeron y, en los encargos, la decisión
+function informe(list){ return new Promise(res=>{ if(AUTO||!list.length){ res(); return; } css(); const L=mkLayer('bastion_inf','Vuelven las expediciones'); const close=()=>{ dropLayer(L); res(); }; L._close=close;
+  const head=el('div','pz-head'); head.appendChild(el('div','pz-title','Vuelven las expediciones')); head.appendChild(el('div','pz-sp')); head.appendChild(goldBox()); L.appendChild(head);
+  const body=el('div','pz-body bs-inf'); L.appendChild(body); let pend=list.filter(x=>x.enc).length;
+  const fin=btn('bs-go primary','Seguir',close,{disabled:pend>0});
+  list.forEach(x=>{ const e=x.e, c=el('div','bs-card'); const h=el('h4'); h.appendChild(el('span',null,e.n)); h.appendChild(el('small','bs-res-'+x.res,x.enc?'Encargo':{ok:'Éxito',parcial:'A medias',mal:'Sin suerte'}[x.res])); c.appendChild(h);
+    if(!x.enc){ c.appendChild(el('p',null,x.team.map(nm).join(', ')+'. '+(x.res==='ok'?(e.ok||''):(e.mal||'Volvieron cansados.')))); c.appendChild(el('p',null,'Traen: '+lootTxt(x.loot)+'.')); }
+    else c.appendChild(el('p',null,x.team.map(nm).join(' y ')+' vuelven. El encargo era de '+(/^(Un|Una|La|El|Los|Las) /.test(e.de)?e.de.charAt(0).toLowerCase()+e.de.slice(1):e.de)+'.')); const lv=Object.keys(x.lv); if(lv.length) c.appendChild(el('p',null,'Suben de nivel: '+lv.map(id=>nm(id)+' (+'+x.lv[id]+')').join(', ')+'.'));
+    if(x.enc){ c.appendChild(el('p',null,e.comp)); const row=el('div','bs-row'); e.op.forEach((o,i)=>{ const ok=!o.req||x.team.some(id=>rasgosOf(id).includes(o.req)); row.appendChild(btn('bs-go'+(i===0?' primary':''),o.label,()=>{ const r=resolver(e.id,i,x.team); if(!r) return; if(r.err){ toast(r.err,2200); return; }
+        row.remove(); c.appendChild(el('p',null,r.txt)); if(r.got.length) c.appendChild(el('p',null,'Ganan: '+r.got.join(', ')+'.')); if(r.fin) c.appendChild(el('small',null,r.fin)); pend--; if(pend<=0) fin.disabled=false; try{ L.querySelector('.pz-gold b').textContent=String(G.oro); }catch(er){} },{disabled:!ok})); }); c.appendChild(row); }
+    body.appendChild(c); }); body.appendChild(fin); sfx('seal'); }); }
+// cada visita: obras que regalan cosas
+function visita(){ const s=st(); if(!s) return []; s.visitas++; const g=[]; if(obra('huerta')){ s.mats.hierbas=(s.mats.hierbas|0)+2; g.push('2 hierbas de la huerta'); } if(obra('enfermeria')){ G.items.pocion_mayor=(G.items.pocion_mayor||0)+1; g.push('1 Poción mayor de la enfermería'); } return g; }
+
+// Diario › Pendientes: lo que está afuera y los encargos del tablón
+function todos(){ const s=st(); if(!s) return []; const out=s.exp.map(x=>{ const e=expOf(x.id); const r=restan(x); return {n:(encOf(x.id)?'Encargo: ':'Expedición: ')+(e?e.n:x.id),state:'on',d:x.ids.map(nm).join(', ')+(r?' · vuelve en '+r+' tramo'+(r===1?'':'s'):' · vuelve en la próxima visita al Bastión')}; });
+  disponibles().enc.forEach(e=>out.push({n:'Encargo: '+e.n,state:'pre',d:e.de+': '+e.pedido+' (Mesa del Bastión)'})); return out; }
+// pruebas: window.__LDC.bas
+try{ window.__LDC_BAS={st,open,returns,enviar,chance,rank,libro,noticias,templar,cocinar,construir,disponibles,resolver,informe,visita}; }catch(e){}
+return {st,open,returns,informe,visita,battleStart,lock,todos,rank,obra,fuera,puestoOf,activos,libres,noticias,noticiasNuevas,libro,cupos,disponibles,enviar,templeMax,nm,rasgosOf,sanear};
+})();
+/* ==================== MÓDULO arco2/bastion_zona.js ==================== */
+/* ============================================================
+   v53 · EL BASTIÓN GRIS · ZONA EXPLORABLE (Hefesto) y visitas entre tramos.
+   Patio de 1280×320 (HD ×2): muralla norte con la Gran Puerta y dos torres, dormitorios y archivo en la muralla,
+   herrería con fragua viva, cocina con olla al fuego, mesa de mando con el mapa, tablón, pozo y bancos.
+   Las obras (huerta, enfermería, cuartel, torre del halcón, forja grande) y la carreta de Gaspar aparecen cuando existen.
+   Los reclutas de los puestos atienden su puesto; los de la caravana andan por el patio. El grupo activo sigue al líder.
+   Visitas (fuera de '#prueba'): antes de c6_lamar, c6_barones, c7_consejo, c7_feria, c7_plazas y c8_puente.
+   En el Arco III (lejos del Bastión) se abre la Mesa de campaña antes de c9_plaza, c9_bataar y c9_paso.
+   Se sale por la Gran Puerta («Partir»): la historia sigue en el tramo que corresponde.
+   ============================================================ */
+(function(){
+const K=ZONES._k, TT=K.T, M=MATS, memo=K.memo, mkR=K.mkR, TAU=Math.PI*2;
+const W0=1280, H0=320, NB=104; // NB: línea de la muralla norte (no se camina por arriba)
+const st=()=>BAS.st();
+const ob=k=>{ try{ return BAS.obra(k); }catch(e){ return false; } };
+const conGaspar=()=>!!(G&&G.party&&G.party.gaspar);
+const sp=(lw,lh,fn)=>M.sprS(lw,lh,2,fn);
+/* ---------- arte ---------- */
+const GR=['#2a2c30','#3a3c42','#4c4e56','#5e6068','#72747c','#888a90','#a0a2a6'];
+const g6=t=>GR[Math.max(0,Math.min(6,Math.round(t*6)))];
+function crenels(g,x0,y0,w,h,seed){ const R=mkR(seed||5); for(let x=x0;x<x0+w-4;x+=11){ M.stoneWall(g,x,y0,7,h,{seed:seed+x|0,rh:3.6,lit:0.05}); g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(x+7,y0+2,4,h-2); if(R()<0.15) M.ell(g,x+3,y0+h,2,0.8,'#3c5a2c',0.6); } }
+function wallSeg(len,seed){ return memo('bw'+len+'_'+seed,()=>sp(len,92,(g,k)=>{ M.ao(g,len/2,91,len/2,2.4,0.4);
+  M.stoneWall(g,0,14,len,78,{seed,rh:5.2,moss:true}); const sh=g.createLinearGradient(0,14,0,92); sh.addColorStop(0,'rgba(255,240,210,.08)'); sh.addColorStop(0.7,'rgba(0,0,0,0)'); sh.addColorStop(1,'rgba(0,0,0,.35)'); g.fillStyle=sh; g.fillRect(0,14,len,78);
+  g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(0,14,len,3); crenels(g,0,3,len,12,seed+7);
+  const R=mkR(seed); for(let i=0;i<len/40;i++){ const x=R()*len, y=40+R()*40; g.strokeStyle='rgba(20,18,16,.35)'; g.lineWidth=0.4; g.beginPath(); g.moveTo(x,y); g.lineTo(x+(R()-0.5)*6,y+4+R()*6); g.stroke(); }
+  for(let i=0;i<len/14;i++){ const x=R()*len; M.ell(g,x,88+R()*3,1.5+R()*2,1,'#3a5a2a',0.7); }
+  k.ax=0; k.ay=92; })); }
+function tower(w,h,seed,lit){ return memo('bt'+w+'_'+h+'_'+seed,()=>sp(w+8,h+6,(g,k)=>{ const x0=4, by=h+4; M.ao(g,x0+w/2,by,w/2+3,3,0.5);
+  M.stoneWall(g,x0,18,w,by-18,{seed,rh:5.6,moss:true,lit:lit||0}); const sg=g.createLinearGradient(x0,0,x0+w,0); sg.addColorStop(0,'rgba(255,236,200,.14)'); sg.addColorStop(0.55,'rgba(0,0,0,0)'); sg.addColorStop(1,'rgba(0,0,0,.4)'); g.fillStyle=sg; g.fillRect(x0,18,w,by-18);
+  M.stoneWall(g,x0-3,12,w+6,9,{seed:seed+3,rh:4.5,lit:0.1}); crenels(g,x0-3,1,w+6,12,seed+9);
+  [[0.5,0.32],[0.5,0.58]].forEach(([u,v])=>{ const wx=x0+w*u-1.6, wy=18+(by-18)*v; g.fillStyle='#0c0a0a'; M.rrect(g,wx,wy,3.2,9,1.4); g.fill(); g.fillStyle='rgba(255,190,110,.18)'; g.fillRect(wx+0.6,wy+1,2,7); });
+  k.ax=x0+w/2; k.ay=by; })); }
+function gateArch(){ return memo('bgate',()=>sp(120,110,(g,k)=>{ const by=106; M.ao(g,60,by,58,3,0.5);
+  M.stoneWall(g,0,20,120,by-20,{seed:61,rh:5.4,moss:true}); crenels(g,-2,8,124,13,63);
+  // arco abierto: la luz del pantano entra
+  g.save(); g.beginPath(); g.moveTo(34,by); g.lineTo(34,52); g.quadraticCurveTo(60,24,86,52); g.lineTo(86,by); g.closePath(); g.clip();
+  const lg=g.createLinearGradient(0,30,0,by); lg.addColorStop(0,'#c8d4cc'); lg.addColorStop(0.55,'#8ea49a'); lg.addColorStop(1,'#4a5a50'); g.fillStyle=lg; g.fillRect(30,20,60,by);
+  for(let i=0;i<8;i++){ M.ell(g,40+i*6,by-10-((i*7)%9),6,2.4,'rgba(230,240,235,.35)'); } g.fillStyle='rgba(40,50,44,.5)'; g.fillRect(30,by-14,60,14); g.restore();
+  // rastrillo levantado y dovelas
+  g.strokeStyle='#2a2420'; g.lineWidth=1.1; for(let x=38;x<=82;x+=6){ g.beginPath(); g.moveTo(x,34); g.lineTo(x,44); g.stroke(); } g.beginPath(); g.moveTo(36,40); g.lineTo(84,40); g.stroke(); for(let x=38;x<=82;x+=6){ g.fillStyle='#4a4038'; g.beginPath(); g.moveTo(x-1,44); g.lineTo(x+1,44); g.lineTo(x,47); g.fill(); }
+  for(let a=0;a<=10;a++){ const t=Math.PI+a/10*Math.PI, x=60+Math.cos(t)*28, y=52+Math.sin(t)*25; g.fillStyle=g6(0.55+(a%2)*0.12); g.save(); g.translate(x,y); g.rotate(t+Math.PI/2); M.rrect(g,-3,-2.5,6,5.5,1); g.fill(); g.restore(); }
+  // estandarte del cuervo
+  g.fillStyle='#2a1e18'; g.fillRect(58,6,2,16); g.fillStyle='#1a1a1e'; g.beginPath(); g.moveTo(49,8); g.lineTo(69,8); g.lineTo(69,30); g.lineTo(59,26); g.lineTo(49,30); g.closePath(); g.fill(); g.fillStyle='#c9c3b6'; g.beginPath(); g.ellipse(59,16,4,2.6,0,0,TAU); g.fill(); g.beginPath(); g.moveTo(55,16); g.lineTo(51,13); g.lineTo(56,15); g.fill(); g.beginPath(); g.moveTo(63,16); g.lineTo(67,13); g.lineTo(62,15); g.fill();
+  k.ax=60; k.ay=by; })); }
+function wallDoor(seed,lit){ return memo('bdoor'+seed,()=>sp(34,46,(g,k)=>{ const by=44; M.ao(g,17,by,15,2,0.45);
+  g.fillStyle='#3a3a40'; M.rrect(g,2,6,30,by-6,3); g.fill(); M.doorHD(g,7,14,20,by-14,{pal:M.PAL.woodWarm}); g.fillStyle='#1a1410'; g.fillRect(16.5,14,1,by-14);
+  for(let a=0;a<=6;a++){ const t=Math.PI+a/6*Math.PI, x=17+Math.cos(t)*12, y=16+Math.sin(t)*10; g.fillStyle=g6(0.62+(a%2)*0.1); M.rrect(g,x-2.4,y-2.2,4.8,4.4,1); g.fill(); }
+  if(lit){ const gl=g.createRadialGradient(17,by-8,1,17,by-8,16); gl.addColorStop(0,'rgba(255,200,120,.35)'); gl.addColorStop(1,'rgba(255,200,120,0)'); g.fillStyle=gl; g.fillRect(0,0,34,by); }
+  g.fillStyle='#c9a35a'; g.fillRect(22,30,1.6,1.6); k.ax=17; k.ay=by; })); }
+function forge(big){ return memo('bforge'+(big?1:0),()=>sp(76,96,(g,k)=>{ const by=92; M.ao(g,38,by,34,3,0.5);
+  M.stoneWall(g,10,0,22,60,{seed:71,rh:4.4}); g.fillStyle='rgba(0,0,0,.3)'; g.fillRect(26,0,6,60); M.stoneWall(g,4,44,68,by-44,{seed:73,rh:5,lit:0.06});
+  g.fillStyle='#120806'; g.beginPath(); g.moveTo(22,by-6); g.lineTo(22,64); g.quadraticCurveTo(38,52,54,64); g.lineTo(54,by-6); g.closePath(); g.fill();
+  const fg=g.createRadialGradient(38,by-12,2,38,by-12,18); fg.addColorStop(0,'#ffe2a0'); fg.addColorStop(0.35,'#ff9a3a'); fg.addColorStop(0.8,'rgba(180,50,20,.6)'); fg.addColorStop(1,'rgba(80,20,10,0)'); g.fillStyle=fg; g.fillRect(22,60,32,by-66);
+  g.fillStyle='#2a2420'; g.fillRect(2,by-8,72,4); M.planks(g,58,58,14,8,{pal:M.PAL.woodWarm,pw:2,seed:75}); // fuelle
+  g.fillStyle='#6a4a30'; g.beginPath(); g.moveTo(58,58); g.lineTo(72,60); g.lineTo(72,64); g.lineTo(58,66); g.closePath(); g.fill();
+  if(big){ M.stoneWall(g,46,6,14,40,{seed:77,rh:4}); }
+  k.ax=38; k.ay=by; })); }
+function anvil(){ return memo('banvil',()=>sp(30,22,(g,k)=>{ M.ao(g,15,20,13,2,0.5); M.planks(g,9,10,12,10,{pal:M.PAL.woodWarm,vert:true,pw:3,seed:81});
+  g.fillStyle='#3a3c42'; g.beginPath(); g.moveTo(2,4); g.lineTo(28,4); g.quadraticCurveTo(24,8,20,9); g.lineTo(10,9); g.quadraticCurveTo(4,8,2,4); g.fill(); g.fillStyle='#7a7c84'; g.fillRect(4,3.4,22,1.2); g.fillStyle='#55575e'; g.fillRect(11,9,8,2);
+  g.strokeStyle='#5a3a22'; g.lineWidth=1; g.beginPath(); g.moveTo(22,2); g.lineTo(28,-1); g.stroke(); g.fillStyle='#2a2a2e'; g.fillRect(26,-2.5,4,3); k.ax=15; k.ay=20; })); }
+function rack(){ return memo('brack',()=>sp(36,40,(g,k)=>{ const by=38; M.ao(g,18,by,16,2,0.45); M.planks(g,3,8,3,by-8,{pal:M.PAL.woodWarm,vert:true,pw:3,seed:83}); M.planks(g,30,8,3,by-8,{pal:M.PAL.woodWarm,vert:true,pw:3,seed:84});
+  g.fillStyle=M.PAL.woodWarm[2]; g.fillRect(2,12,32,2); g.fillRect(2,26,32,2);
+  [[9,'#b8bcc4'],[15,'#9aa0aa'],[21,'#c4c8ce'],[27,'#8a9098']].forEach(([x,c],i)=>{ g.fillStyle=c; g.fillRect(x,4+(i%2)*2,1.6,30); g.fillStyle='#5a3a22'; g.fillRect(x-1.2,22+(i%2)*2,4,1.6); });
+  k.ax=18; k.ay=by; })); }
+function cauldron(){ return memo('bcaul',()=>sp(40,40,(g,k)=>{ const by=38; M.ao(g,20,by,16,2.4,0.5);
+  g.strokeStyle='#2a1e16'; g.lineWidth=1.4; [[6,by],[34,by],[20,by-2]].forEach(([x,y])=>{ g.beginPath(); g.moveTo(x,y); g.lineTo(20,2); g.stroke(); });
+  g.fillStyle='#1c1c20'; g.beginPath(); g.ellipse(20,22,11,9,0,0,TAU); g.fill(); g.fillStyle='#3a3a42'; g.beginPath(); g.ellipse(17,19,5,4,0,0,TAU); g.fill();
+  g.fillStyle='#2c2c32'; g.beginPath(); g.ellipse(20,14,11,3,0,0,TAU); g.fill(); g.fillStyle='#7a5a2a'; g.beginPath(); g.ellipse(20,14,9,2.2,0,0,TAU); g.fill(); g.fillStyle='#a8823a'; g.beginPath(); g.ellipse(18,13.6,4,1,0,0,TAU); g.fill();
+  g.strokeStyle='#2a2a30'; g.lineWidth=0.8; g.beginPath(); g.moveTo(9,14); g.quadraticCurveTo(20,0,31,14); g.stroke(); k.ax=20; k.ay=by; })); }
+function warTable(){ return memo('bwt',()=>sp(84,44,(g,k)=>{ const by=42; M.ao(g,42,by,40,3,0.5);
+  [[8,by],[76,by],[14,by-6],[70,by-6]].forEach(([x,y])=>M.planks(g,x-2,y-18,4,18,{pal:M.PAL.woodWarm,vert:true,pw:4,seed:x}));
+  M.planks(g,2,12,80,12,{pal:M.PAL.woodWarm,pw:3,seed:91}); g.fillStyle='rgba(0,0,0,.3)'; g.fillRect(2,22,80,3);
+  g.fillStyle='#d8c8a0'; g.save(); g.translate(42,17); g.rotate(-0.04); g.fillRect(-30,-6,60,11); g.restore(); g.strokeStyle='#7a5a3a'; g.lineWidth=0.4;
+  g.beginPath(); g.moveTo(16,16); g.quadraticCurveTo(30,10,44,18); g.quadraticCurveTo(56,22,66,14); g.stroke(); g.fillStyle='#5a8aa8'; g.beginPath(); g.ellipse(52,19,6,2,0,0,TAU); g.fill();
+  [[24,14,'#1a1a1e'],[40,16,'#9e2f37'],[58,13,'#9e2f37'],[33,19,'#1a1a1e']].forEach(([x,y,c])=>{ g.fillStyle=c; g.fillRect(x-1,y-3,2,3.4); g.beginPath(); g.ellipse(x,y-3.4,1.4,1,0,0,TAU); g.fill(); });
+  g.fillStyle='#e0d8c0'; g.fillRect(70,12,8,6); g.fillStyle='#8a6a3a'; g.fillRect(4,10,6,3); k.ax=42; k.ay=by; })); }
+function shelf(){ return memo('bshelf',()=>sp(52,64,(g,k)=>{ const by=62; M.ao(g,26,by,24,2.4,0.45); M.planks(g,2,2,48,by-2,{pal:M.PAL.woodWarm,vert:true,pw:6,seed:101});
+  const R=mkR(103); const BC=['#6a2a24','#2a3a5a','#3a5a34','#7a5a2a','#4a2a4a','#8a7a5a'];
+  for(let r=0;r<4;r++){ const y=6+r*14; g.fillStyle='#2a1c12'; g.fillRect(4,y,44,12); let x=5; while(x<46){ const w=2+R()*3, h=7+R()*4; g.fillStyle=BC[(R()*BC.length)|0]; g.fillRect(x,y+12-h,w,h); g.fillStyle='rgba(255,230,180,.25)'; g.fillRect(x+0.4,y+12-h+1,0.5,h-2); x+=w+0.4+(R()<0.15?3:0); }
+    g.fillStyle=M.PAL.woodWarm[3]; g.fillRect(3,y+12,46,1.6); } k.ax=26; k.ay=by; })); }
+function lectern(){ return memo('blect',()=>sp(22,30,(g,k)=>{ const by=28; M.ao(g,11,by,8,1.6,0.45); M.planks(g,9,12,4,by-12,{pal:M.PAL.woodWarm,vert:true,pw:4,seed:111});
+  g.fillStyle=M.PAL.woodWarm[2]; g.beginPath(); g.moveTo(2,12); g.lineTo(20,8); g.lineTo(20,12); g.lineTo(2,16); g.closePath(); g.fill(); g.fillStyle='#ece4cc'; g.beginPath(); g.moveTo(4,11); g.lineTo(11,9.4); g.lineTo(11,12); g.lineTo(4,13.6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(11,9.4); g.lineTo(18,7.8); g.lineTo(18,10.4); g.lineTo(11,12); g.closePath(); g.fillStyle='#e0d6ba'; g.fill();
+  g.fillStyle='#9b6be0'; g.globalAlpha=0.6; g.fillRect(13,9.2,3,0.6); g.globalAlpha=1; k.ax=11; k.ay=by; })); }
+function hawkPerch(){ return memo('bhawk',()=>sp(16,22,(g,k)=>{ g.fillStyle='#3a2a1a'; g.fillRect(7,8,2,14); g.fillRect(2,8,12,1.4); g.fillStyle='#6a4a2a'; g.beginPath(); g.ellipse(8,5,3.4,4.4,0,0,TAU); g.fill(); g.fillStyle='#d8c8a8'; g.beginPath(); g.ellipse(8.6,5.6,1.8,2.6,0,0,TAU); g.fill(); g.fillStyle='#e0b040'; g.fillRect(9.8,2.4,1.6,1); k.ax=8; k.ay=22; })); }
+function garden(){ return memo('bgarden',()=>sp(110,46,(g,k)=>{ const by=44, R=mkR(131); M.ao(g,55,by,52,2.4,0.35);
+  for(let r=0;r<3;r++){ const y=8+r*12; g.fillStyle='#3a2a1a'; M.rrect(g,4,y,102,9,3); g.fill(); g.fillStyle='#4e3a24'; g.fillRect(6,y+1,98,2); for(let x=10;x<102;x+=7){ const c=r===1?'#5a8a3a':(r===0?'#6a9a4a':'#4a7a34'); M.ell(g,x+R()*2,y+3,3,2.4,c); M.ell(g,x+R()*2-1,y+2,1.6,1.2,'#8aba5a'); if(r===2&&R()<0.4) M.ell(g,x,y+3,1.2,1.2,'#e08a3a'); } }
+  M.planks(g,0,by-6,110,3,{pal:M.PAL.woodWarm,pw:2,seed:133}); k.ax=55; k.ay=by; })); }
+/* ---------- zona ---------- */
+const BZ=K.makeZone({id:'bastion',name:'El Bastión Gris',sub:'Aster-Vel · el patio',biome:'camp',seed:5301,w:W0,h:H0,bgZone:'ruinas',danger:0,lvl:0,hour:'tarde',ambient:'campamento',music:'bastion',base:true,
+  ss:2, hdBio:'camp', gvK:0.0, lightHD:{warm:0.3,cool:0.16},
+  layout(B){ const HD=B.hd; B.area(TT.YARD,'rect',20,NB-4,W0-40,H0-NB-12); B.block(0,0,W0,NB-2); B.block(0,0,22,H0); B.block(W0-22,0,22,H0); B.block(0,H0-14,W0,14);
+    B.paint(g=>{ M.flagstones(g,26,NB-2,W0-52,H0-NB-14,{cell:15,seed:5303}); const R=mkR(5305); for(let i=0;i<260;i++){ const x=30+R()*(W0-60), y=NB+R()*(H0-NB-20); M.ell(g,x,y,1+R()*2.5,0.6+R(),R()<0.6?'#4a6a34':'#5a5a40',0.55); }
+      const lg=g.createLinearGradient(0,NB,0,NB+40); lg.addColorStop(0,'rgba(0,0,0,.35)'); lg.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=lg; g.fillRect(0,NB-2,W0,40); });
+    // muralla norte, torres y Gran Puerta
+    const ws=[[22,0],[182,1],[342,2],[502,3],[760,4],[920,5],[1080,6]]; ws.forEach(([x,s],i)=>{ const len=i===3?78:(i===6?178:160); B.hobj(wallSeg(len,5310+s),x,NB,{cast:false}); });
+    B.hobj(gateArch(),640,NB+6,{cast:false}); B.hobj(tower(56,150,5321),572,NB+8,{cast:false}); B.hobj(tower(56,150,5323,0.04),708,NB+8,{cast:false});
+    B.hobj(tower(62,170,5325),40,NB+14,{cast:false}); B.hobj(tower(62,170,5327),W0-40,NB+14,{cast:false});
+    B.hobj(wallDoor(1,true),330,NB+4,{cast:false}); B.hobj(wallDoor(2,false),980,NB+4,{cast:false});
+    // estandartes que flamean
+    [[572,NB-142],[708,NB-142],[40,NB-156],[W0-40,NB-156]].forEach(([x,y],i)=>B.anim({x,y:NB+9,sort:true,bx:x-14,by:y-2,bw:30,bh:30,draw:c=>{ const t=T*2.2+i; c.fillStyle='#2a1e18'; c.fillRect(x-1,y,2,24); c.fillStyle='#16161a'; c.beginPath(); c.moveTo(x+1,y+1);
+      for(let s=0;s<=6;s++){ const u=s/6; c.lineTo(x+1+u*16,y+1+Math.sin(t+u*3)*1.6*u); } for(let s=6;s>=0;s--){ const u=s/6; c.lineTo(x+1+u*16,y+11+Math.sin(t+u*3)*1.6*u+(s===6?-3:0)); } c.closePath(); c.fill(); c.fillStyle='#c9c3b6'; c.fillRect(x+7,y+5+Math.sin(t+1.2)*0.8,4,2); }}));
+    // herrería
+    B.hobj(forge(false),200,198); B.block(164,150,76,46); B.hobj(anvil(),262,214); B.blockE(262,212,10,3); B.hobj(rack(),140,196); B.block(124,186,34,10);
+    B.anim({x:200,y:199,sort:true,bx:180,by:150,bw:40,bh:44,draw:c=>{ const f=0.75+0.25*Math.sin(T*9)+0.1*Math.sin(T*23); c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=0.35*f; c.fillStyle='#ff8a30'; c.beginPath(); c.ellipse(200,186,14,8,0,0,TAU); c.fill(); c.globalAlpha=0.6*f; c.fillStyle='#ffd080'; c.beginPath(); c.ellipse(200,188,6,4,0,0,TAU); c.fill(); c.restore();
+      if(Math.sin(T*1.7)>0.6){ c.fillStyle='#ffe0a0'; for(let i=0;i<4;i++){ const a=(T*3+i*1.7)%1; c.fillRect(262+Math.sin(i*3+T)*6,206-a*14,1,1); } } }});
+    B.smoke(190,104,{rate:1.3,col:'#8a8a8a',size:1.1,drift:0.35}); // la forja grande se nota en la segunda chimenea
+    B.smoke(236,100,{rate:1.0,col:'#9a9a9a',size:0.9,drift:0.4,off:()=>!ob('forja')});
+    // cocina
+    B.hobj(cauldron(),470,250); B.blockE(470,248,14,5); B.hobj(memo('bbench1',()=>M.bench(2,5331)),520,262); B.hobj(memo('bcrateK',()=>M.crate(2,5333,{load:'cabbage'})),432,244); B.blockE(432,242,8,4);
+    [[412,232],[540,236]].forEach(([x,y],i)=>{ B.hobj(memo('bsack'+i,()=>M.sack(2,5335+i)),x,y); }); B.hobj(memo('bbarK',()=>M.barrel(2,5337,{water:1})),400,250); B.blockE(400,248,6,3);
+    B.anim({x:470,y:251,sort:true,bx:452,by:230,bw:36,bh:24,draw:c=>{ const f=0.8+0.2*Math.sin(T*11); c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=0.5*f; c.fillStyle='#ff9040'; c.beginPath(); c.ellipse(470,247,8,3,0,0,TAU); c.fill(); c.globalAlpha=0.8*f; c.fillStyle='#ffd070';
+      for(let i=0;i<3;i++){ const h=4+3*Math.sin(T*8+i*2); c.beginPath(); c.moveTo(465+i*5,248); c.lineTo(467+i*5,248-h); c.lineTo(469+i*5,248); c.fill(); } c.restore(); }});
+    B.smoke(470,226,{rate:0.9,col:'#e8e4dc',size:0.7,drift:0.25});
+    // tablón, pozo y bancos
+    B.hobj(memo('bnotice',()=>M.noticeBoard(2,5341)),520,NB+30); B.block(508,NB+22,24,8);
+    B.hobj(memo('bwell',()=>M.well(2,5343)),640,246); B.blockE(640,242,16,6); B.hobj(memo('bbench2',()=>M.bench(2,5345)),600,278); B.hobj(memo('bbench3',()=>M.bench(2,5347)),690,278);
+    // mesa de mando
+    B.hobj(warTable(),820,190); B.block(780,170,84,20); [[770,180],[872,180]].forEach(([x,y],i)=>B.anim({x,y,sort:true,bx:x-4,by:y-40,bw:22,bh:42,draw:c=>{ const t=T*1.8+i*2; c.fillStyle='#3a2a1a'; c.fillRect(x-1,y-38,2,38); c.fillStyle=i?'#9e2f37':'#1a1a1e';
+      c.beginPath(); c.moveTo(x+1,y-37); for(let s=0;s<=5;s++){ const u=s/5; c.lineTo(x+1+u*12,y-37+Math.sin(t+u*2.6)*1.2*u); } for(let s=5;s>=0;s--){ const u=s/5; c.lineTo(x+1+u*12,y-29+Math.sin(t+u*2.6)*1.2*u); } c.closePath(); c.fill(); }}));
+    // archivo
+    B.hobj(shelf(),940,NB+60); B.block(914,NB+44,52,16); B.hobj(lectern(),1010,NB+70); B.blockE(1010,NB+68,6,3);
+    B.anim({x:1010,y:NB+71,sort:false,bx:996,by:NB+30,bw:28,bh:40,draw:c=>{ c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=0.25+0.15*Math.sin(T*2); c.fillStyle='#b89aff'; c.beginPath(); c.ellipse(1010,NB+48,7,3,0,0,TAU); c.fill(); c.restore(); }});
+    B.hobj(memo('bsignP',()=>M.signpost(2,null,5351)),600,NB+34); B.blockE(600,NB+32,3,2); B.hobj(lectern(),722,NB+26); B.blockE(722,NB+24,6,3);
+    // linternas
+    [[300,NB+34],[880,NB+34],[600,226],[1060,240]].forEach(([x,y],i)=>{ B.hobj(memo('blant'+i,()=>M.lantern(2,{})),x,y); B.blockE(x,y-1,3,2); });
+    // obras: huerta, enfermería, cuartel, torre del halcón
+    B.anim({x:1160,y:176,sort:true,vis:()=>ob('huerta'),bx:1104,by:130,bw:112,bh:48,draw:c=>{ const s=garden(); c.drawImage(s,1160-s.ax,176-s.ay,s.lw,s.lh); }}); this.dynBlock&&this.dynBlock({x:1106,y:140,w:108,h:34,vis:()=>ob('huerta')});
+    B.anim({x:330,y:292,sort:true,vis:()=>ob('enfermeria'),bx:290,by:240,bw:80,bh:54,draw:c=>{ const s=memo('btentE',()=>tentSpr(['#8a8068','#a89c80','#c4b898','#dad0b2','#ece4cc'],7)); c.drawImage(s,330-s.ax,292-s.ay,s.lw,s.lh); c.fillStyle='#b8402f'; c.fillRect(326,262,8,2.4); c.fillRect(328.8,259,2.4,8); }});
+    [[1000,292],[1074,300]].forEach(([x,y],i)=>B.anim({x,y,sort:true,vis:()=>ob('cuartel'),bx:x-40,by:y-54,bw:80,bh:56,draw:c=>{ const s=memo('btentC'+i,()=>tentSpr(null,11+i)); c.drawImage(s,x-s.ax,y-s.ay,s.lw,s.lh); }}));
+    B.anim({x:W0-40,y:NB+15,sort:true,vis:()=>ob('torre'),bx:W0-52,by:NB-180,bw:24,bh:30,draw:c=>{ const s=hawkPerch(); const bob=Math.sin(T*1.3)>0.95?-1:0; c.drawImage(s,W0-46-s.ax,NB-152-s.ay+bob,s.lw,s.lh); }});
+    // la carreta de Gaspar (si está en el grupo)
+    B.anim({x:1150,y:262,sort:true,vis:conGaspar,bx:1100,by:200,bw:100,bh:66,draw:c=>{ const s=memo('bwagonG',()=>{ const k=K.hdWagon(2*1.4,false,true); return k; }); const sc=1.4; c.drawImage(s,1150-(s.ax||33)*sc/1,262-(s.ay||45)*sc/1,s.lw*sc,s.lh*sc); }});
+  },
+  over(c,cx,cy,dt){ const ov=memo('basOv',()=>{ const k=document.createElement('canvas'); k.width=W; k.height=H; const x=k.getContext('2d'); const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,'rgba(255,190,120,.10)'); g.addColorStop(1,'rgba(40,30,60,.16)'); x.fillStyle=g; x.fillRect(0,0,W,H); return k; }); c.drawImage(ov,0,0);
+    c.save(); c.globalCompositeOperation='lighter'; [[300,NB+18],[880,NB+18],[600,212],[1060,226]].forEach(([x,y],i)=>{ const f=0.85+0.15*Math.sin(T*7+i); c.globalAlpha=0.28*f; const r=c.createRadialGradient(x-cx,y-cy,1,x-cx,y-cy,34); r.addColorStop(0,'rgba(255,200,120,.9)'); r.addColorStop(1,'rgba(255,200,120,0)'); c.fillStyle=r; c.fillRect(x-cx-34,y-cy-34,68,68); });
+    const f=0.8+0.2*Math.sin(T*9); c.globalAlpha=0.4*f; const r2=c.createRadialGradient(200-cx,186-cy,2,200-cx,186-cy,70); r2.addColorStop(0,'rgba(255,140,60,.8)'); r2.addColorStop(1,'rgba(255,140,60,0)'); c.fillStyle=r2; c.fillRect(200-cx-70,186-cy-70,140,140); c.restore();
+    try{ K.fxMist(c,'bas_m',dt,5,'#e8ece0',H0-30,H0,0.4,cx); }catch(e){} },
+  marks:{llegada:{x:640,y:NB+44},puerta:{x:640,y:NB+18},forja:{x:236,y:214},cocina:{x:470,y:262},mesa:{x:820,y:206},archivo:{x:1000,y:NB+84},tablon:{x:520,y:NB+44},pozo:{x:640,y:266},dormir:{x:330,y:NB+18},carreta:{x:1150,y:272}},
+  exits:[], walls:[],
+  npcs:[],
+  props:[
+    {id:'bas_puerta',x:640,y:NB+14,kind:'examinable',label:'Partir · seguir la historia',run:async()=>{ await salir(); }},
+    {id:'bas_mesa',x:820,y:196,kind:'examinable',label:'Mesa de mando · expediciones',run:async()=>{ await abrir('expediciones'); }},
+    {id:'bas_forja',x:236,y:208,kind:'examinable',label:'Herrería · temple',run:async()=>{ await abrir('herreria'); }},
+    {id:'bas_olla',x:470,y:256,kind:'examinable',label:'Cocina',run:async()=>{ await abrir('cocina'); }},
+    {id:'bas_archivo',x:1000,y:NB+78,kind:'examinable',label:'Archivo · Libro de Lacre',run:async()=>{ await abrir('libro'); }},
+    {id:'bas_tablon',x:520,y:NB+38,kind:'examinable',get label(){ const n=(()=>{ try{ return BAS.noticiasNuevas(); }catch(e){ return 0; } })(); return 'Tablón'+(n?' · '+n+' nueva'+(n>1?'s':''):''); },run:async()=>{ await abrir('tablon'); }},
+    {id:'bas_obras',x:720,y:NB+30,kind:'examinable',label:'Planos de obra',run:async()=>{ await abrir('obras'); }},
+    {id:'bas_puestos',x:600,y:NB+40,kind:'examinable',label:'Lista de puestos',run:async()=>{ await abrir('puestos'); }},
+    {id:'bas_dormir',x:330,y:NB+14,kind:'examinable',label:'Dormitorios · descansar, grupo y guardar',run:async()=>{ try{ await POSADAS.restOpen('bastion'); }catch(e){ console.error(e); } }},
+    {id:'bas_carreta',x:1150,y:262,kind:'examinable',label:'La carreta de Gaspar',need:()=>conGaspar(),run:async()=>{ try{ await carretaOpen('gaspar'); }catch(e){ console.error(e); } }}],
+  triggers:[], rivals:[], fixed:[], enc:null });
+function tentSpr(col,seed){ const P=col||['#4a3e30','#6a5a44','#8a7a5a','#a89a74','#c4b48e']; return sp(66,50,(g,k)=>{ const ax=33, by=47, ap=4, R=mkR(seed||7); M.ao(g,ax,by,30,3,0.5);
+  const face=(xb,lit)=>{ g.save(); g.beginPath(); g.moveTo(ax,ap); g.quadraticCurveTo((ax+xb)/2,(ap+by)/2,xb,by); g.lineTo(ax,by); g.closePath(); g.clip(); const gr=g.createLinearGradient(xb,by,ax,ap); gr.addColorStop(0,P[lit?2:0]); gr.addColorStop(1,P[lit?4:1]); g.fillStyle=gr; g.fillRect(0,0,66,50);
+    g.strokeStyle=P[lit?1:0]; g.globalAlpha=0.35; g.lineWidth=0.6; for(let i=1;i<7;i++){ const u=i/7; g.beginPath(); g.moveTo(ax,ap+2); g.lineTo(ax+(xb-ax)*u,by); g.stroke(); } g.globalAlpha=1; g.restore(); };
+  face(62,false); face(4,true); g.fillStyle='#120c08'; g.beginPath(); g.moveTo(ax,16); g.quadraticCurveTo(ax-3,32,ax-6,by); g.lineTo(ax+6,by); g.quadraticCurveTo(ax+3,32,ax,16); g.fill();
+  g.fillStyle=M.PAL.woodWarm[1]; g.fillRect(ax-0.6,ap-4,1.2,6); g.fillStyle='#9e2f37'; g.beginPath(); g.moveTo(ax+0.6,ap-4); g.lineTo(ax+6,ap-3); g.lineTo(ax+0.6,ap-2); g.fill(); k.ax=ax; k.ay=by; }); }
+ZONES.add('bastion',BZ);
+try{ POSADAS.REST.add('bastion',{tipo:'posada',npc:null,precio:{},grupo:true,guardar:true,lugar:'El Bastión Gris'}); }catch(e){ console.warn('bas rest',e); }
+try{ WORLD.addStory('bas_patio',{zone:'bastion',trig:[],mark:'puerta',bang:false,def:[-0.5,-0.5,0.001,0.001]}); /* sin meta automática: se sale solo por la Gran Puerta */ }catch(e){ console.warn('bas story',e); }
+
+/* ---------- gente en el patio ---------- */
+const SPOT={herreria:[[252,232],[176,224],[284,196]],cocina:[[446,268],[498,246],[430,226]],archivo:[[958,NB+92],[1036,NB+88],[912,NB+80]],mando:[[790,210],[852,212],[820,166]]};
+const IDLE=[[600,262],[680,262],[560,206],[724,214],[392,180],[904,250],[1060,206],[300,232],[1180,214],[760,280],[520,190],[972,280],[1120,196],[380,288]];
+function npcs(){ const s=st(), out=[], fol=new Set(BAS.activos());
+  const say1=(id,k)=>{ const L=BASD.charla[k]||BASD.charla.libre; return L[(id.length+((s&&s.visitas)|0))%L.length]; };
+  Object.keys(s.puestos).forEach(k=>{ (s.puestos[k]||[]).forEach((id,i)=>{ const p=SPOT[k][i%3]; out.push({id:'bas_'+id,spr:id,name:BAS.nm(id),x:p[0],y:p[1],face:p[0]>640?-1:1,run:async()=>{ await say(id,say1(id,k),'n'); hideDialog(); await abrir(k==='mando'?'expediciones':(k==='archivo'?'libro':k)); }}); }); });
+  let j=0; BAS.libres().filter(id=>!BAS.puestoOf(id)&&!fol.has(id)&&id!=='simona').slice(0,IDLE.length).forEach(id=>{ const p=IDLE[j++]; out.push({id:'bas_'+id,spr:id,name:BAS.nm(id),x:p[0],y:p[1],face:j%2?1:-1,run:async()=>{ await say(id,say1(id,'libre'),'n'); hideDialog(); }}); });
+  return out; }
+/* ---------- visita ---------- */
+async function abrir(tab){ try{ if(tab) BAS.st(); await BAS.open('bastion',tab); }catch(e){ console.error(e); } }
+let VIS=null;
+async function salir(){ const v=await choose([{label:'Partir: seguir con la historia',value:'si',cls:'primary',icon:'back'},{label:'Quedarse un rato más',value:'no',icon:'light'}],'La Gran Puerta');
+  hideDialog(); if(v!=='si') return; const S=WORLD._i.S; if(!S.goalRes) return; const r=S.goalRes; S.goalRes=null; S.goal=null; S.busy=true; S.target=null; if(S.P) S.P.walking=false; (S.F||[]).forEach(f=>f.walking=false); r({zone:'bastion'}); }
+async function visitar(tag){ if(AUTO||!G) return; const s=st(); BAS.sanear(); BZ.npcs=npcs(); const gifts=BAS.visita(); const back=BAS.returns();
+  try{ await fadeTo(1,350); const m=BZ.marks.llegada; await WORLD.enter('bastion',{x:m.x,y:m.y+30,face:1}); }catch(e){ console.error(e); return; }
+  const p=WORLD.go('bas_patio'); await sleep(650);
+  try{ if(!s.intro){ s.intro=1; for(const [w,t,e] of BASD.intro){ await say(w,t,e==='d'?'a':e); } hideDialog(); try{ toast('El Bastión: hablá con los puestos o mirá la mesa de mando. Se sale por la Gran Puerta.',4200); }catch(e){} } }catch(e){}
+  if(gifts.length) toast('En el Bastión: '+gifts.join(' · '),3200);
+  if(back.length) await BAS.informe(back);
+  await p; try{ WORLD.finish('bas_patio'); }catch(e){} await fadeTo(1,400); try{ UI.pad.hidden=true; }catch(e){} }
+async function campana(){ if(AUTO||!G) return; const s=st(); BAS.sanear(); const back=BAS.returns(); if(back.length) await BAS.informe(back);
+  if(!s.introC){ s.introC=1; for(const [w,t,e] of BASD.campana) await say(w,t,e); hideDialog(); }
+  while(true){ const opts=[{label:'Abrir la mesa de campaña',value:'mesa',cls:'primary',icon:'flag'}]; if(conGaspar()) opts.push({label:'La carreta de Gaspar',value:'carreta',icon:'potion'}); opts.push({label:'Seguir',value:'seguir',icon:'back'});
+    const v=await choose(opts,'Campamento de campaña'); hideDialog(); if(v==='mesa'){ await BAS.open('campana'); continue; } if(v==='carreta'){ try{ await carretaOpen('gaspar'); }catch(e){} continue; } break; } }
+['c6_lamar','c6_barones','c7_consejo','c7_feria','c7_plazas','c8_puente'].forEach(id=>{ try{ ARC.step(id,'pre',()=>visitar(id)); }catch(e){} });
+['c9_plaza','c9_bataar','c9_paso'].forEach(id=>{ try{ ARC.step(id,'pre',()=>campana()); }catch(e){} });
+// el Asedio de los hermanos se vuelve Juramento al reencontrarse (Cap. 8); también en '#prueba' (es historia, no Bastión)
+try{ ARC.step('c8_reencuentro','post',async()=>{ G.flags.asedio_juramento=1; if(!AUTO){ try{ playMusic('juramento'); }catch(e){} toast('Unísono renovado: El Asedio · Juramento. Ahora también cura al grupo y le da Ímpetu a los demás.',4600); await sleep(1800); } }); }catch(e){}
+try{ MUS_BIBLIA.push(['senda','Senda','Caminos y quebradas'],['pantano','La bruma','Pantanos'],['gruta','Gruta del Remanso','Cuevas'],['bastion','La casa con goteras','El Bastión'],['juramento','Juramento','Los hermanos']); }catch(e){}
+try{ window.__LDC_BASZ={visitar,campana,npcs,salir,zone:BZ}; }catch(e){}
+})();
+/* ==================== MÓDULO nucleo/campo.js ==================== */
+/* ============================================================
+   v53 · HABILIDADES DE CAMPO (Hefesto) y LA ESCRITURA SELLADA (Hermes).
+   · Ilian lee inscripciones asterii (13 fragmentos). Antes de «Trece Casas» (c6_lectura) lee a medias; después, el Diario las completa.
+   · Olaf eriza el lomo donde hay un sello: un escondite que nadie más ve (éter y objetos).
+   · Simona olfatea un rastro y escarba (hierbas, cuero y objetos).
+   · Dov parte rocas con el martillo (hierro y objetos). Desde el Cap. 2.
+   Cada secreto es un prop examinable con «need» (quién tiene que estar en el grupo), se marca en el suelo con su efecto
+   y se ajusta solo a un punto caminable la primera vez que se entra a la zona. No toca historia ni combates.
+   Lectura: G.flags.insc[id]=1 · secretos: G.flags.campo[id]=1. Diario › «Escritura sellada».
+   ============================================================ */
+const CAMPO=(()=>{
+const LECTURA='c6_lectura';
+const leido=()=>{ try{ return ARC.has(LECTURA)||!!(G&&G.flags&&G.flags.c6_lectura); }catch(e){ return false; } };
+// [id, zona, x, y, t1 (lectura a medias), t2 (completa), título]
+const INSC=[
+  ['prados','prados',884,150,'«…moradas… sobre el agua…». El resto se lo comió el liquen.','«Trece moradas —aster— miraban el mar del medio. Doce tenían nombre en el cielo. La decimotercera tenía un hueco.»','La piedra del brezo'],
+  ['sauces','sauces',342,236,'«…los que levantaron… juraron…». La palabra que sigue está partida.','«Los que levantaron las moradas juraron a los Astros: guardar, no encerrar. La piedra recuerda que rompieron el juramento.»','El juramento de los constructores'],
+  ['linde','linde',744,244,'«Eran […] las casas.» Alguien rasqueteó el número con un cuchillo.','«Eran trece las casas. Así lo dice el altar, aunque alguien rasqueteó el número con un cuchillo, hace mucho y con miedo.»','El número rasqueteado'],
+  ['gruta','gruta',326,238,'«…la serpiente… no es castigo…». Las letras se hunden en la piedra mojada.','«La serpiente que se muerde la cola no es castigo: es una puerta que se cierra sobre sí misma. Vel, la llamaban los que la abrían.»','La serpiente de la gruta'],
+  ['hondo','hondo',326,398,'«…orún…». Ilian conoce la palabra. No sabe de dónde.','«Orún: lo que duerme. Las raíces de este bosque crecen alrededor de algo que no se mueve hace mucho, como manos que cuidan un sueño.»','Lo que duerme'],
+  ['carboneros','carboneros',748,214,'«Kael… Varn…». Dos palabras sueltas. A Ilian se le cierra el estómago.','«Kael: sello. Varn: pozo. Donde se dicen juntas, hay algo cerrado debajo. Que nadie cave.»','Sello y pozo'],
+  ['sirga','sirga',496,236,'«…cinco días… sin mes…». Lo demás está bajo el agua.','«El río de abajo corre al revés en los cinco Días Mudos. Los Asterii anotaban esos días aparte, sin mes y sin casa en el registro.»','Los días sin mes'],
+  ['zorro','zorro',352,160,'«Los que cuentan […] no cuentan en voz alta.»','«Los que cuentan trece no cuentan en voz alta.» Debajo, una marca fresca: alguien vino hace poco a leer lo mismo.','Los que cuentan'],
+  ['juncal','juncal',724,168,'«Ka-thel… vesh…». Las mismas palabras del derrumbe.','«Ka-thel: desatar. Vesh: fin. Quien junte las palabras, que mire bien qué desata antes de decir la tercera.»','Las palabras del derrumbe'],
+  ['albardon','albardon',1306,164,'«…doce… regalos…». La palabra para «regalo» tiene un trazo de más.','«Las doce armaduras fueron regalos. Así dice la piedra. Pero la palabra que usa para «regalo» es la misma que usa para «candado».»','Regalos y candados'],
+  ['bas_archivo','bastion',1060,160,'«Aquí juzgaron… doce votos…». La pared sigue, pero falta luz.','«Aquí juzgaron a la casa sin nombre. Doce votos. Uno se abstuvo y pidió que su voto también se borrara.»','El juicio de la casa'],
+  ['bas_pozo','bastion',676,262,'«…el agua sube… voces…».','«El agua del patio sube cuando alguien canta. La casa se acuerda de las voces de los que se fueron.»','El agua que recuerda'],
+  ['bas_claustro',null,0,0,'Una pared copiada en tres sábanas, con carbón.','«El que fundó el Tribunal firmó el olvido con la mano izquierda. Su nombre está tallado al revés, para que solo se lea en un espejo.»','La firma al revés']];
+// secretos: [id, zona, x, y, quién (olaf|simona|dov), botín {oro, items, mats}, texto]
+const SEC=[
+  ['s_prados','prados',1180,210,'olaf',{items:{pocion:2},mats:{eter:1}},'Olaf se planta y eriza el lomo. Entre dos piedras hay una cajita sellada con cera azul.'],
+  ['s_sauces','sauces',700,360,'olaf',{items:{pluma:1},mats:{eter:1}},'Olaf bufa a un sauce. En el hueco del tronco, alguien escondió una pluma que no se moja.'],
+  ['s_hondo','hondo',620,110,'olaf',{items:{tonico:1},mats:{eter:2}},'Olaf mira fijo una raíz que brilla apenas. Debajo hay polvo azul y un frasquito.'],
+  ['s_aldea','aldea',300,420,'olaf',{oro:90,mats:{eter:1}},'Olaf no deja de mirar el brocal del pozo. Atrás de una piedra floja hay un saquito de monedas viejas.'],
+  ['s_juncal','juncal',330,150,'olaf',{items:{bomba_eter:1},mats:{eter:1}},'Olaf eriza el lomo sobre una tabla del muelle. Abajo, envuelta en hule, una bomba de éter.'],
+  ['s_bastion','bastion',1180,280,'olaf',{mats:{eter:3},items:{pocion_mayor:1}},'Olaf se sienta frente a la muralla y ronronea. Una piedra suena hueca: adentro, polvo azul que brilla.'],
+  ['r_prados','prados',520,200,'simona',{items:{pocion:1},mats:{hierbas:2}},'Simona olfatea en círculos y escarba. Saca un atado de hierbas envuelto en un trapo.'],
+  ['r_granja','granja',600,370,'simona',{items:{antidoto:2},mats:{cuero:1}},'Simona sigue un rastro hasta el corral y escarba. Un cuero curtido y dos antídotos.'],
+  ['r_linde','linde',280,230,'simona',{oro:60,mats:{hierbas:2}},'Simona hunde el hocico en el barro. Una bolsa de cuero con monedas mojadas.'],
+  ['r_sirga','sirga',680,240,'simona',{items:{pocion:2},mats:{cuero:1}},'Simona encuentra algo entre los juncos y lo trae orgullosa: un morral de sirgador.'],
+  ['r_albardon','albardon',910,200,'simona',{items:{pocion_mayor:1},mats:{hierbas:3}},'Simona escarba junto a las huellas. Hierbas secas y una poción grande, todavía tapada.'],
+  ['r_granja_vieja','granja_vieja',300,330,'simona',{items:{tonico:1},mats:{cuero:2}},'Simona se mete abajo del carro roto y vuelve con un tónico entre los dientes.'],
+  ['d_carboneros','carboneros',520,190,'dov',{mats:{hierro:2},items:{pocion:1}},'«Esta piedra está hueca», dice Dov, y la parte de un martillazo. Adentro, clavos de hierro y una poción.'],
+  ['d_sauces','sauces',880,130,'dov',{mats:{hierro:2},oro:70},'Dov golpea una roca con el mango del martillo. Se parte en dos y cae un saquito de coronas.'],
+  ['d_gruta','gruta',140,130,'dov',{mats:{hierro:3},items:{bomba_eter:1}},'Dov estudia la pared, escupe y pega. La roca se abre: una veta de hierro y una bomba vieja.'],
+  ['d_albardon','albardon',760,230,'dov',{mats:{hierro:2},items:{tonico:1}},'Dov parte una piedra del corral. «Para la forja», dice, y se guarda el hierro.'],
+  ['d_zorro','zorro',250,230,'dov',{mats:{hierro:2},items:{pluma:1}},'Dov rompe una laja suelta del paso. Debajo, un nido viejo con una pluma rara.']];
+const QUIEN={olaf:{n:'Olaf',lab:'Olaf eriza el lomo',col:'#8fd0ff'},simona:{n:'Simona',lab:'Simona olfatea algo',col:'#c89a5a'},dov:{n:'Dov',lab:'Dov mira una roca',col:'#b0a8a0'}};
+const F=k=>{ if(!G) return {}; if(!G.flags[k]) G.flags[k]={}; return G.flags[k]; };
+const inParty=id=>!!(G&&G.party&&G.party[id]);
+const conOlaf=()=>inParty('ilian'); // Olaf va siempre con Ilian
+const nLeidas=()=>Object.keys(F('insc')).filter(k=>F('insc')[k]).length;
+const itemN=k=>((typeof MENUTXT!=='undefined'&&MENUTXT.items&&MENUTXT.items[k])||{}).name||k;
+const matN={hierro:'hierro',cuero:'cuero',hierbas:'hierbas',eter:'éter'};
+// premios por cantidad leída
+try{ if(typeof EQUIP!=='undefined'){ EQUIP.items.piedra_escritura={slot:'accesorio',kind:'piedra',who:[],stats:{mag:6,res:6,pm:10},tags:[],price:0,source:'unico',name:'s/d',desc:'s/d'};
+  EQUIP.items.sello_borrado={slot:'accesorio',kind:'sello',who:[],stats:{pv:80,atk:5,mag:5,def:4,res:4,vel:2},tags:[],price:0,source:'unico',name:'s/d',desc:'s/d'};
+  if(typeof MENUTXT!=='undefined'){ MENUTXT.equip.piedra_escritura={name:'Piedra de la escritura',desc:'MAG +6, RES +6, PM +10. Una laja chica con un trazo violeta que no se borra con agua.'};
+    MENUTXT.equip.sello_borrado={name:'Sello de la casa borrada',desc:'PV +80, ATQ +5, MAG +5, DEF +4, RES +4, VEL +2. Trece rayas alrededor de un hueco.'}; } } }catch(e){}
+const allWho=()=>Object.keys((typeof EQUIP!=='undefined'&&EQUIP.start)||{}).concat(Object.keys((G&&G.party)||{}));
+function premio(){ const n=nLeidas(), P=F('inscPremio'); const out=[];
+  if(n>=5&&!P.a){ P.a=1; EQUIP.items.piedra_escritura.who=allWho(); gearAdd('piedra_escritura'); out.push('Piedra de la escritura'); }
+  if(n>=10&&!P.b){ P.b=1; EQUIP.items.sello_borrado.who=allWho(); gearAdd('sello_borrado'); out.push('Sello de la casa borrada'); }
+  return out; }
+function leer(id,silent){ const I=INSC.find(x=>x[0]===id); if(!I||F('insc')[id]) return false; F('insc')[id]=1; const pr=premio();
+  if(!AUTO&&!silent){ try{ toast('Escritura sellada · '+I[6]+' ('+nLeidas()+'/13)'+(pr.length?' · Recibís: '+pr.join(', '):''),3600); }catch(e){} } else if(pr.length&&!AUTO){ try{ toast('Recibís: '+pr.join(', '),3000); }catch(e){} }
+  return true; }
+function botin(B){ const got=[]; if(B.oro){ G.oro+=B.oro; got.push(B.oro+' coronas'); } Object.keys(B.items||{}).forEach(k=>{ G.items[k]=(G.items[k]||0)+B.items[k]; got.push(B.items[k]+' '+itemN(k)); });
+  if(B.mats){ try{ const s=BAS.st(); Object.keys(B.mats).forEach(k=>{ s.mats[k]=(s.mats[k]|0)+B.mats[k]; got.push(B.mats[k]+' de '+matN[k]); }); }catch(e){} } return got; }
+// props en las zonas
+function instalar(){ const Z=ZONES; if(!Z) return;
+  INSC.forEach(([id,zid,x,y,t1,t2,tit])=>{ if(!zid||!Z[zid]) return; Z[zid].props.push({id:'insc_'+id,campo:'insc',x,y,kind:'examinable',get label(){ return F('insc')[id]?'Releer la escritura sellada':'Ilian ve escritura sellada'; },need:()=>inParty('ilian'),
+    run:async()=>{ const nuevo=!F('insc')[id]; const t=leido()?t2:t1; try{ await say('ilian',nuevo?(leido()?'Esto ya lo puedo leer entero.':'Escritura sellada. Puedo leer un pedazo…'):'Lo vuelvo a leer.','t'); await say(null,t); hideDialog(); }catch(e){} if(nuevo) leer(id); }}); });
+  SEC.forEach(([id,zid,x,y,who,B,txt])=>{ if(!Z[zid]) return; Z[zid].props.push({id:'campo_'+id,campo:who,x,y,kind:'examinable',label:QUIEN[who].lab,need:()=>!F('campo')[id]&&(who==='olaf'?conOlaf():inParty(who)),
+    run:async()=>{ if(F('campo')[id]) return; F('campo')[id]=1; const got=botin(B); try{ sfx('heal'); }catch(e){} try{ await say(null,txt); await say(null,'Encontrás: '+got.join(', ')+'.'); hideDialog(); }catch(e){} }}); });
+  // marcas en el suelo (sobre el «over» de cada zona) y ajuste a un punto caminable
+  const zs=new Set(INSC.map(x=>x[1]).concat(SEC.map(x=>x[1])).filter(Boolean));
+  zs.forEach(zid=>{ const Zn=Z[zid]; if(!Zn||Zn._campo) return; Zn._campo=1; const o0=Zn.over;
+    Zn.over=function(c,cx,cy,dt){ if(o0) o0.call(this,c,cx,cy,dt); try{ marcas(Zn,c,cx,cy); }catch(e){ if(!Zn._cerr){ Zn._cerr=1; console.error('campo marcas',e); } } }; }); }
+function ajustar(Zn){ if(Zn._campoOk) return; try{ const S=WORLD._i.S; if(!S||S.Z!==Zn) return; Zn.props.forEach(p=>{ if(!p.campo) return; const q=WORLD._i.nearestOk(Zn,p.x,p.y); if(q){ p.x=Math.round(q.x); p.y=Math.round(q.y); } }); Zn._campoOk=1; }catch(e){} }
+function marcas(Zn,c,cx,cy){ if(AUTO||!G) return; ajustar(Zn); const t=(typeof T!=='undefined'?T:0);
+  Zn.props.forEach(p=>{ if(!p.campo) return; const x=p.x-cx, y=p.y-cy; if(x<-20||y<-20||x>W+20||y>H+20) return;
+    if(p.campo==='insc'){ if(!inParty('ilian')) return; const id=p.id.slice(5), done=!!F('insc')[id]; const k=done?0.35:(0.55+0.45*Math.sin(t*2.4+p.x));
+      c.save(); c.globalCompositeOperation='lighter'; const gl=c.createRadialGradient(x,y-3,0.5,x,y-3,16); gl.addColorStop(0,'rgba(190,150,255,'+(0.55*k)+')'); gl.addColorStop(1,'rgba(155,107,224,0)'); c.fillStyle=gl; c.fillRect(x-16,y-19,32,32);
+      c.globalAlpha=0.95*k; c.fillStyle='#ecdcff'; for(let i=0;i<5;i++){ const gx=x-9+i*4, gy=y-4+Math.sin(t*3+i)*0.8; c.fillRect(gx|0,(gy-1)|0,1,3); c.fillRect((gx+1)|0,(gy-2)|0,1,1); if(i%2) c.fillRect((gx-1)|0,(gy+1)|0,1,1); }
+      if(!done){ const a=(t*0.6+p.x*0.01)%1; c.globalAlpha=(1-a)*0.8; c.fillRect((x+Math.sin(p.x+t)*6)|0,(y-6-a*14)|0,1,1); } c.restore(); return; }
+    if(!can2(p)) return; const Q=QUIEN[p.campo];
+    if(p.campo==='olaf'){ const fy=y-12+Math.sin(t*1.6+p.x)*3; c.save(); c.globalCompositeOperation='lighter'; c.globalAlpha=0.6+0.3*Math.sin(t*3); const g=c.createRadialGradient(x,fy,0.5,x,fy,9); g.addColorStop(0,'rgba(200,235,255,.95)'); g.addColorStop(1,'rgba(120,190,255,0)'); c.fillStyle=g; c.fillRect(x-10,fy-10,20,20); c.globalAlpha=0.8; c.fillStyle='#e8f6ff'; c.fillRect((x+Math.sin(t*2)*4)|0,(fy+5)|0,1,1); c.restore(); return; }
+    if(p.campo==='simona'){ c.save(); c.globalAlpha=0.55; c.fillStyle='#3a2a1a'; c.beginPath(); c.ellipse(x,y,6,2.4,0,0,Math.PI*2); c.fill(); c.fillStyle='#5a4228'; c.beginPath(); c.ellipse(x-1,y-1,3.6,1.4,0,0,Math.PI*2); c.fill();
+      c.fillStyle='#2a1e12'; [[-10,2],[-14,-1],[8,3],[12,0]].forEach(([dx,dy])=>{ c.fillRect((x+dx)|0,(y+dy)|0,2,1); c.fillRect((x+dx+1)|0,(y+dy-1)|0,1,1); }); if(Math.sin(t*2+p.y)>0.7){ c.globalAlpha=0.6; c.fillStyle='#f0e0b0'; c.fillRect(x|0,(y-6)|0,1,1); } c.restore(); return; }
+    if(p.campo==='dov'){ c.save(); c.fillStyle='rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x,y+1,9,2.6,0,0,Math.PI*2); c.fill(); c.fillStyle='#6a6660'; c.beginPath(); c.ellipse(x,y-4,8,6,0,0,Math.PI*2); c.fill(); c.fillStyle='#8a8680'; c.beginPath(); c.ellipse(x-2,y-6,4.6,3,0,0,Math.PI*2); c.fill();
+      c.strokeStyle='#2a2826'; c.lineWidth=0.8; c.beginPath(); c.moveTo(x-1,y-9); c.lineTo(x+1,y-5); c.lineTo(x-1,y-2); c.stroke(); if(Math.sin(t*1.5+p.x)>0.85){ c.fillStyle='#ffe8a0'; c.fillRect((x+3)|0,(y-8)|0,1,1); } c.restore(); } }); }
+function can2(p){ try{ return !!p.need(); }catch(e){ return false; } }
+// Diario › Escritura sellada
+function diario(P){ P.appendChild(el('h3','cx-h','Escritura sellada · '+nLeidas()+' / 13'));
+  P.appendChild(el('p','cx-blank',leido()?'Desde la sala de las trece columnas, Ilian lee la escritura entera. Lo que antes eran pedazos ahora dice algo.':'Ilian lee pedazos de una escritura que nadie más puede leer. Le falta algo para entenderla entera.'));
+  INSC.forEach(([id,zid,x,y,t1,t2,tit])=>{ const on=!!F('insc')[id]; const e=el('div','cx-entry'+(on?'':' unk')); e.tabIndex=0; e.dataset.nav='1'; const h=el('div','cx-eh'); h.appendChild(el('b',null,on?tit:'???')); if(on&&zid){ try{ h.appendChild(el('span','cx-st',(ZONES[zid]&&ZONES[zid].name)||'')); }catch(er){} } e.appendChild(h);
+    e.appendChild(el('p',null,on?(leido()?t2:t1):(zid?'En algún lugar de '+((ZONES[zid]&&ZONES[zid].name)||'Brenmoor')+'.':'Debajo del Bastión, donde los libros se mojan.'))); P.appendChild(e); });
+  const sec=Object.keys(F('campo')).length; P.appendChild(el('p','cx-blank','Escondites encontrados con Olaf, Simona y Dov: '+sec+' / '+SEC.length+'.')); }
+try{ instalar(); }catch(e){ console.warn('campo',e); }
+try{ window.__LDC_CAMPO={leer,nLeidas,INSC,SEC}; }catch(e){}
+return {leer,nLeidas,diario,INSC,SEC};
+})();
 /* ============================================================
    EL CAPÍTULO (misma trama, batallas, decisiones y resultados que v1;
    el texto y la puesta en escena salen de LINES.scenes)
@@ -35324,6 +36089,11 @@ window.__LDC={get G(){return G},
   chatTest:async(ni,id)=>escenaTest(id||'af_hermanos'), escenaTest:(id,zone)=>escenaTest(id,zone), get town(){ return CUR.town; }, esc:{all:()=>LINES.escenas||[],avail:escenaAvail,pend:escenasPendientes,meta:escenaMeta,lost:escenaLost,seen:escenaSeen,play:playEscena,affKey}, migrar:()=>{ migrarEscenas(); return {chats:Object.keys(G.flags.chats||{}),parcial:G.flags.escParcial||{},choice:G.flags.escChoice||{}}; },
   stageTest:async(zone,name,flags)=>{ Object.assign(ENV.flags,flags||{}); const pz=name==='campamento'?presoPuesta():null; const st=await stageIn(zone,name,200,(flags&&flags.__room)?{room:true}:undefined); if(name==='emboscada_post'){ PTIRO.dress(st); await PTIRO.tiro(st); } else if(zone==='puente'&&name==='puente') PTIRO.dress(st,'puente'); await playScene(name,stageCtx(st,Object.assign({valdrisVisible:async()=>{ ENV.flags.valdris=true; },silencio:async()=>{},partyChange:async()=>{},battle:async()=>{},derrumbe:async()=>{ await PTIRO.derrumbe(st); }},pz?pz.hooks(st):{}))); hideDialog(); return 'ok'; }, get scene(){return scene}, get B(){return CUR.B}, get bossTurns(){return CUR.bossTurns}, get ended(){return (CUR.endCount||0)>0}, get bossLog(){return CUR.bossLog||[]},
   pausaTest:(tab,mode)=>{ openPause(tab||'grupo',mode?{mode}:{}); return PZ.mode; }, swapSel:(id)=>{ PZ.swapSel=id; renderPause(); },
+  basDbg:()=>{ const S=WORLD._i.S; return {fade:fade.a,ft:fade.target,world:scene===S,goal:!!S.goal,res:!!S.goalRes,busy:S.busy,z:S.Z&&S.Z.id,p:S.P&&[S.P.x|0,S.P.y|0]}; },
+  zoneDump:()=>ZONES.ids.map(id=>{ const Z=ZONES[id]; if(!Z||Z.kind==='global') return null; return {id,n:Z.name,w:Z.w,h:Z.h,need:typeof Z.need==='string'?Z.need:null,props:(Z.props||[]).map(p=>[p.id,p.kind,p.x|0,p.y|0]),marks:Object.keys(Z.marks||{}).map(k=>[k,Z.marks[k].x|0,Z.marks[k].y|0])}; }).filter(Boolean),
+  okPos:(z,x,y)=>{ try{ const Z=ZONES[z]; return WORLD._i.okPos(Z,x,y); }catch(e){ return 'err '+e.message; } },
+  basMove:(x,y)=>{ const S=WORLD._i.S; S.P.x=x; S.P.y=y; (S.F||[]).forEach((f,i)=>{ f.x=x-16-i*12; f.y=y+6; }); try{ WORLD._i.updCam(true); }catch(e){} return [S.cam&&S.cam.x,S.cam&&S.cam.y]; },
+  basTest:async(cp,chap)=>{ newGame(); try{ clearMenu(); }catch(e){} hideDialog(); G.cp=cp||'c7_feria'; G.chap=chap||7; return true; }, // v53: Bastión en pruebas
   worldTest:async(z,x,y)=>{ newGame(); G.cp='c2_sauces'; await WORLD.enter(WORLD.zid(z),{x,y,face:1}); setScene(WORLD.scene); return WORLD.scene.Z&&WORLD.scene.Z.id; }, seamTest:async(name,at)=>{ window.__st=await WORLD.sceneIn(name,{at}); return !!window.__st; }, seamBack:()=>WORLD.back(window.__st), seamPlay:(name)=>playScene(name,{get:window.__st.get,hooks:new Proxy({},{get:(o,k)=>k==='valdrisVisible'?(async()=>{ ENV.flags.valdris=true; }):(async()=>{})}),noAff:true}), // v51: probar escenas sin cortes
   recTest:(id)=>{ try{ if(!G||!G.party) newGame(); }catch(e){ newGame(); } return !!recruitCeremony(id||'dov',5); }, // v51.1
   addMember:(id,l)=>{ try{ if(!G||!G.party) newGame(); }catch(e){ newGame(); } ARC.join(id,l||5,true); if(id==='dov') G.flags.seis=true; return Object.keys(G.party).length; }, // v52
