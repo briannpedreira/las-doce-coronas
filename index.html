@@ -389,7 +389,8 @@ body.land .pad-cfg{bottom:auto;top:0;right:calc(100% + 6px)}
 body.land .pk{display:none}
 @media (max-width:360px){#hud{grid-template-columns:repeat(2,minmax(0,1fr))}#menu.two{grid-template-columns:1fr}}
 @media (max-width:420px){#dline{--dfs:16px}.bub{max-width:150px;font-size:12px;padding:3px 7px 4px}.pc{padding:4px 6px 5px}}
-body:not(.wide) #caption{top:auto!important;bottom:2%;right:auto!important;left:1.6%;font-size:12px!important}
+body:not(.wide) #caption{top:auto!important;bottom:1.6%;right:1%!important;left:auto;max-width:calc(98% - 150px)!important;font-size:12px!important;min-height:26px;display:flex;align-items:center;box-sizing:border-box} /* v55.1: a la derecha, para no taparse con la barra de velocidad/auto/ficha (abajo a la izquierda) */
+body:not(.wide) #caption[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){#cutin .band{animation-duration:.01s}#cutin .band::before{animation:none}#dnext{animation:none}.bub{animation:none}.bar i,.impb i b{transition:none}}
 /* ---------- menú de pausa, tienda y victoria: bronce oscuro, oro y pergamino ---------- */
 :root{ --bz-a:#2c1f15; --bz-b:#120c08; --bz-c:#3a2818; --au:#c9a35a; --au-hi:#f2d58e; --au-lo:#7a5a2a; --parch-a:#efe2c4; --parch-b:#d9c49a; --ink2:#3a2616; }
