@@ -34135,7 +34135,7 @@ async function dueloEgida(){ const opts=['ilian','nach','maela'].filter(id=>(G.p
   if(win) ARC.set('c9_duelo_gana'); ARC.set('c9_campeon_'+p); playMusic(musUbic('escena','c9_estepa','arena')); }
 
 ARC.cap(9,{
-  order:['c9_titulo','c9_despacho','c9_cerco','c9_castel','c9_plaza','c9_selene','c9_nota','c9_matias','c9_vuelven','c9_bataar','c9_halcon','c9_erevan','c9_paso','c9_estepa','c9_fin','c9_avance'],
+  order:['c9_titulo','c9_despacho','c9_cerco','c9_castel','c9_plaza','c9_selene','c9_nota','c9_matias','c9_vuelven','c9_bataar','c9_halcon','c9_erevan','c9_paso','c9_estepa','c9_fin'],
   names:{c9_titulo:'Capítulo 9',c9_despacho:'El despacho',c9_cerco:'El cerco de Castel Brenn',c9_castel:'Castel Brenn',c9_plaza:'El Juicio',c9_selene:'La Balanza de Libra',c9_nota:'La nota',
     c9_matias:'El paso de Ardes',c9_vuelven:'Los que vuelven',c9_bataar:'El primo de Iskarra',c9_halcon:'Correo del norte',c9_erevan:'El paso nevado',c9_paso:'Sostener el paso',
     c9_estepa:'La estepa de ceniza',c9_fin:'La mesa del claustro',c9_avance:'Continuará'},
@@ -34196,6 +34196,449 @@ ARC.cap(9,{
       setScene({draw(c,dt){ drawBG(c,'noche',dt); c.fillStyle='rgba(0,0,0,.4)'; c.fillRect(0,80,W,120); c.textAlign='center'; c.fillStyle='#f4e8c8'; c.font='24px "Marcellus SC", Georgia, serif'; c.fillText('Capítulo 9 · La Cláusula Rota',W/2,118);
         c.fillStyle='#e0b860'; c.font='700 '+FSZ(13)+'px "Alegreya Sans SC", system-ui, sans-serif'; c.fillText('EL CAPÍTULO 10 SIGUE EN LA PRÓXIMA VERSIÓN',W/2,146); c.fillStyle='#d9dfec'; c.font='14px Alegreya, Georgia, serif'; c.fillText('Tu partida quedó guardada acá.',W/2,172); }});
       await fadeTo(0,600); await choose([{label:'Volver al título',value:1,cls:'primary',icon:'back'}],'Fin del Capítulo 9'); try{ location.reload(); }catch(e){} await new Promise(()=>{}); }
+  }});
+})();
+/* ==================== MÓDULO arco3/cap10_motor.js ==================== */
+/* ============================================================
+   ARCO III · CAPÍTULO 10 · «La Arena y la Corona» — fichas, enemigos y arte (v55, Atenea y Hefesto).
+   Reclutas: Xarius (n.º 40, el gladiador, Astrálida hijo de Karhos · canon: «liberar la arena»), Ssera Escama-Roja (n.º 51,
+   luchadora de foso · nombre aprobado el 26/11; diseño de esta versión es propuesta) y «Escoba» HV-7 (n.º 59, constructo
+   despierto, oculto: barre el patio del Bastión; sin signo por la regla del 26/11).
+   Enemigos nuevos: soldados, arqueros y magos de guerra del Imperio Soleán, gladiadores bestiales (esclavos), el Prefecto de
+   los Juegos (jefe con segunda fase), los Sin Sello y un Inquisidor de guantes grises (escolta de Ambrós Lenk).
+   Las hojas de sprite son del lote PixelLab del 23/11 (ref-art-lote.js) salvo la de Xarius, que se registra acá.
+   Calibración (Atenea): el grupo llega al Cap. 10 en nivel 23–25. Los comunes se toman de la escala del Cap. 9 con +5–10 %.
+   ============================================================ */
+const ARC10_REC={
+  xarius:{name:'Xarius', row:'front', elem:'fuego', base:{pv:380,pm:18,atk:36,mag:6, def:20,res:12,vel:20,pre:94,eva:8, cri:14}, gr:{pv:44,pm:1.8,atk:3.9,mag:0.5,def:2.4,res:1.6,vel:1.2}, tech:['embestida_carnero'], link:['nach','rocio']},
+  ssera: {name:'Ssera',  row:'front', elem:'tierra',base:{pv:320,pm:16,atk:33,mag:6, def:16,res:12,vel:26,pre:96,eva:12,cri:14}, gr:{pv:38,pm:1.6,atk:3.6,mag:0.5,def:2,  res:1.6,vel:1.5}, tech:['mordida_foso'], link:['xarius','garmo']},
+  escoba:{name:'Escoba', row:'front',               base:{pv:360,pm:20,atk:26,mag:10,def:30,res:20,vel:12,pre:90,eva:2, cri:4 }, gr:{pv:44,pm:2, atk:2.8,mag:1, def:3.4,res:2.4,vel:0.6}, tech:['barrido'], link:['kett','olaf']}
+};
+const ARC10_START={
+  xarius:[['gladius_arena','Gladius de la arena','espada',{atk:17},'Hoja corta, cabo gastado. Nunca la perdió, ni una vez.'],['correajes_arena','Correajes de la arena','media',{def:9,res:4},'Cuero y bronce, con la marca del lanista quemada encima.']],
+  ssera:[['garras_foso','Garras de foso','punos',{atk:17},'Uñas de bronce atadas a los dedos. Las suyas propias son peores.'],['escamas_pintadas','Escamas pintadas','ligera',{def:6,res:4,eva:3},'Le pintaron el número del foso en el lomo. Ella lo raspa todas las noches.']],
+  escoba:[['escoba_bronce','Escoba de bronce','maza',{atk:15,def:2},'Una escoba. De bronce. Pesa como un ariete.'],['carcasa_hv7','Carcasa HV-7','pesada',{def:14,res:6},'Placas verdes de óxido. En la nuca, grabado: «HV-7 · patios y claustros».']]
+};
+const ARC10_TECH={
+  embestida_carnero:{name:'Embestida del Carnero',pm:5,desc:'Carga de fuego que atraviesa la guardia',target:'enemy',poder:135,elem:'fuego',pierce:true},
+  mordida_foso:{name:'Mordida del Foso',pm:5,desc:'Ataque rápido de tierra que retrasa al enemigo',target:'enemy',poder:126,elem:'tierra',knock:120},
+  barrido:{name:'Barrido',pm:6,desc:'Pasa la escoba por toda la línea enemiga',target:'all',poder:72,special:'area'}
+};
+const ARC10_IMP={
+  xarius:[{name:'Saludo al Público',desc:'Furia al grupo (2 turnos)',target:'party',special:'forja'},null,{name:'Carnero Invicto',desc:'Definitiva: un golpe enorme de fuego',target:'enemy',poder:310,elem:'fuego',def:true}],
+  ssera:[{name:'Sangre Fría',desc:'Adelanta el turno de todo el grupo',target:'party',special:'prisa'},null,{name:'Foso sin Fondo',desc:'Definitiva: tierra sobre todos los enemigos',target:'all',poder:225,elem:'tierra',def:true}],
+  escoba:[{name:'Patio Limpio',desc:'Cura un poco a todo el grupo y quita estados',target:'party',special:'limpia'},null,{name:'Gran Barrida',desc:'Definitiva: barre a todos los enemigos',target:'all',poder:215,def:true}]
+};
+const ARC10_GRADE={xarius:'bram',ssera:'garmo',escoba:'kett'};
+const ARC10_ART={ssera:'n_51_luchadora_de_foso',escoba:'n_59_constructo_despierto',
+  soldado_imperial:'soldado_imperial_solean',arquero_imperial:'arquero_imperial_solean',mago_solean:'mago_de_guerra_semielfo_solean',gladiador_bestial:'gladiador_bestial_esclavo',
+  prefecto_juegos:'mago_de_guerra_semielfo_solean',inquisidor_gris:'inquisidor_de_guantes_grises',sin_sello:'asesino',
+  leomar:'rey_leomar_corvaine_humano',regente:'duque_aldren_mor_corvaine_humano',septimus:'canciller_varo_septimus_imperio_solean_h',lenk:'ambros',
+  prefecto:'mago_de_guerra_semielfo_solean',tribuno:'soldado_imperial_solean',sargento:'capitan_rosa'};
+const ARC10_ENEMY={
+  soldado_imperial:{name:'Soldado imperial',lvl:23,pv:1200,atk:66,def:30,res:18,vel:18,pre:92,eva:6,cri:8,weak:['sombra'],exp:430,oro:45,spr:'soldado_imperial_solean'},
+  arquero_imperial:{name:'Arquero imperial',lvl:23,pv:950,atk:68,def:20,res:18,vel:24,pre:98,eva:10,cri:12,weak:['viento'],exp:420,oro:45,spr:'arquero_imperial_solean'},
+  mago_solean:{name:'Mago de guerra soleano',lvl:24,pv:1000,atk:30,mag:74,def:20,res:34,vel:20,pre:94,eva:6,cri:8,weak:['sombra'],exp:460,oro:50,spr:'mago_de_guerra_semielfo_solean'},
+  gladiador_bestial:{name:'Gladiador encadenado',lvl:24,pv:1500,atk:72,def:32,res:14,vel:16,pre:90,eva:4,cri:10,weak:['hielo'],exp:480,oro:0,spr:'gladiador_bestial_esclavo'},
+  prefecto_juegos:{name:'Prefecto de los Juegos',lvl:25,pv:7400,atk:68,mag:76,def:36,res:40,vel:24,pre:96,eva:8,cri:10,weak:['sombra'],exp:1100,oro:300,spr:'mago_de_guerra_semielfo_solean',boss:true},
+  sin_sello:{name:'Sin Sello',lvl:25,pv:1100,atk:72,def:24,res:22,vel:30,pre:98,eva:14,cri:16,weak:['luz'],exp:500,oro:40,spr:'asesino'},
+  inquisidor_gris:{name:'Inquisidor de guantes grises',lvl:26,pv:6200,atk:44,mag:78,def:30,res:44,vel:24,pre:96,eva:8,cri:8,weak:['luz'],exp:1200,oro:200,spr:'inquisidor_de_guantes_grises',boss:true}
+};
+const ARC10_AI={
+  soldado_imperial: async(B,e,cfg,X)=>{ await X.atk(LR()<0.35?'Estocada dorada':'Golpe de legión',{poder:LR()<0.35?118:102}); },
+  arquero_imperial: async(B,e,cfg,X)=>{ await X.atk(LR()<0.3?'Flecha del León':'Flecha',{poder:LR()<0.3?122:100,ranged:true}); },
+  mago_solean: async(B,e,cfg,X)=>{ if(!X.sealed&&LR()<0.6){ await X.atk('Rayo del León',{poder:118,kind:'mag',elem:'luz'}); return; } await X.atk('Bastón',{poder:80}); },
+  gladiador_bestial: async(B,e,cfg,X)=>{ await X.atk(LR()<0.3?'Cadena':'Zarpazo',{poder:LR()<0.3?125:108}); },
+  // el Prefecto: cada tres turnos «Pan y arena» (cura a los suyos); su segunda fase (BOSSF) sube el ataque
+  prefecto_juegos: async(B,e,cfg,X)=>{ try{ bossBark(B,e); }catch(err){}
+    if(!X.sealed&&e.turns%3===2){ B.log='El Prefecto: «¡Pan y arena!»'; B.units.filter(u=>u.side==='e'&&alive(u)).forEach(u=>{ const h=Math.round(u.pvMax*0.08); u.pv=Math.min(u.pvMax,u.pv+h); addFloat(B,u,'+'+h,'#9fe0a0'); }); return; }
+    if(LR()<0.5){ await X.atk('Sol de la Arena',{poder:128,kind:'mag',elem:'luz'}); return; } await X.atk('Bastón dorado',{poder:104}); },
+  sin_sello: async(B,e,cfg,X)=>{ await X.atk(LR()<0.4?'Cuchillo sin nombre':'Puñalada',{poder:LR()<0.4?124:104}); },
+  inquisidor_gris: async(B,e,cfg,X)=>{ try{ bossBark(B,e); }catch(err){}
+    if(!X.sealed&&e.turns%3===1){ const r=await X.atk('Sello gris',{poder:120,kind:'mag'}); if(r&&!r.r.miss&&alive(r.t)){ r.t.ct-=200; addFloat(B,{x:r.t.x,y:r.t.y+12},'Sellado','#c8c8d0'); } return; }
+    await X.atk(LR()<0.5?'Pregunta la hora':'Guante de piedra',{poder:LR()<0.5?112:100,kind:'mag'}); }
+};
+// hoja de Xarius (no estaba en el lote registrado): 10 columnas × 25 filas de 76×65
+const XARIUS_SPR={src:LDC_ASSET('art/ref/xarius/sprite.png'),fw:76,fh:65,bw:25,bh:56,sc:1,seatDrop:15,oy:2,
+  anims:{idle:[0,8,6.8],walk:[1,8,13.3],attack:[2,10,17.4],cast:[3,8,12.5],hit:[4,4,11.8],guard:[5,6,14.3],low:[6,4,10],ko:[7,8,11.1],victory:[8,6,12.5],talk:[9,7,10],sit:[10,6,4.9],nod:[11,5,10],shake:[12,5,10.4],point:[13,3,5],shrug:[14,3,5.6],laugh:[15,4,8.3],surprise:[16,3,7.5],think:[17,2,2.5],cross:[18,2,2.5],bow:[19,3,4.5],walk_e:[20,8,13.3],walk_s:[21,6,10],walk_n:[22,6,10],idle_s:[23,4,4.5],idle_n:[24,4,4.5],shoot:[2,10,17.4]},hit:{attack:0.22,cast:0.44,shoot:0.22}};
+function arc10Art(){ try{ const A=window.LDC_ART||(window.LDC_ART={});
+    if(!A['sprite:xarius']) A['sprite:xarius']=XARIUS_SPR; if(!A['dlgport:xarius']) A['dlgport:xarius']=LDC_ASSET('art/ref/xarius/retrato-px.png');
+    Object.keys(ARC10_ART).forEach(id=>{ const s=A['sprite:'+ARC10_ART[id]]; if(s&&!A['sprite:'+id]) A['sprite:'+id]=s; });
+    if(!A['dlgport:lenk']&&A['dlgport:ambros']) A['dlgport:lenk']=A['dlgport:ambros'];
+  }catch(e){ console.error('[cap10] arte',e); } }
+try{ LDC_GAME.stages.push(arc10Art); }catch(e){}
+(function arc10Register(){ try{
+  Object.keys(ARC10_REC).forEach(id=>{ const R=ARC10_REC[id], st=ARC10_START[id];
+    CHAR[id]={name:R.name,row:R.row,base:R.base,gr:R.gr,ranged:!!R.ranged,reach:!!R.reach,elem:R.elem||null,tech:R.tech.slice(),link:R.link.slice()}; if(!R.elem) delete CHAR[id].elem;
+    const nk=Object.assign({},R.base); [st[0],st[1]].forEach(([iid,nm,kind,stats,desc],i)=>{ for(const k in stats) nk[k]-=stats[k];
+      EQUIP.items[iid]={slot:i?'armadura':'arma',kind,who:[id],stats,tags:[],price:0,source:'inicial',name:'s/d',desc:'s/d'}; MENUTXT.equip[iid]={name:nm,desc:Object.keys(stats).map(k=>k.toUpperCase()+' +'+stats[k]).join(', ')+'. '+desc}; });
+    EQUIP.naked[id]=nk; EQUIP.start[id]={arma:st[0][0],arma2:null,armadura:st[1][0],accesorio:null};
+    EQUIP.grades[id]=Object.assign({},EQUIP.grades[ARC10_GRADE[id]]||EQUIP.grades.bram||{});
+    IMP[id]=ARC10_IMP[id];
+    Object.keys(EQUIP.items).forEach(k=>{ const it=EQUIP.items[k]; if(!it||!Array.isArray(it.who)||it.who.includes(id)) return;
+      if(it.slot==='accesorio'&&it.who.includes('darra')) it.who.push(id);
+      else if(it.slot==='arma'&&it.kind===st[0][2]&&it.who.includes(ARC10_GRADE[id])) it.who.push(id); });
+  });
+  Object.assign(TECH,ARC10_TECH);
+  Object.assign(ARC_ENEMY,ARC10_ENEMY); Object.assign(ENEMY,ARC10_ENEMY); Object.assign(ARC_AI,ARC10_AI);
+  Object.assign(SPRMAP,ARC10_ART);
+  Object.assign(PXFB,{xarius:'bram',ssera:'garmo',escoba:'kett',soldado_imperial:'guardia',arquero_imperial:'tessa',mago_solean:'severo',gladiador_bestial:'bram',prefecto_juegos:'severo',
+    sin_sello:'encap',inquisidor_gris:'encap',leomar:'anciano',regente:'severo',septimus:'severo',lenk:'encap',prefecto:'severo',tribuno:'guardia',sargento:'guardia'});
+  try{ Object.assign(ARC_FXB,{xarius:'atk_espada',ssera:'atk_espada',escoba:'atk_maza',soldado_imperial:'atk_espada',arquero_imperial:'atk_arco',mago_solean:'atk_baston',gladiador_bestial:'atk_maza',prefecto_juegos:'atk_baston',sin_sello:'atk_espada',inquisidor_gris:'atk_baston'}); }catch(e){}
+  try{ Object.assign(ARC_FXA,{embestida_carnero:'corte',mordida_foso:'corte',barrido:'imp_severo_2',imp_xarius_0:'imp_simona_1',imp_xarius_2:'imp_nach_1',imp_ssera_0:'imp_simona_1',imp_ssera_2:'imp_maela_0',imp_escoba_0:'imp_severo_1',imp_escoba_2:'imp_nach_1'}); }catch(e){}
+  Object.assign(NPCNAME,{xarius:'Xarius',ssera:'Ssera',escoba:'Escoba',leomar:'Rey Leomar',regente:'El Regente',septimus:'Canciller Septimus',lenk:'Ambrós Lenk',prefecto:'El Prefecto',tribuno:'Tribuno imperial',sargento:'Sargento de la Rosa',
+    soldado_imperial_solean:'Soldado imperial',mago_de_guerra_semielfo_solean:'Mago de guerra soleano'});
+  // segunda fase de los jefes nuevos (combate_logica.js · BOSSF)
+  try{ Object.assign(BOSSF,{prefecto_juegos:{at:0.5,line:'¡Que entren los leones! ¡Todos!',atk:1.15,mag:1.2,vel:1.1},inquisidor_gris:{at:0.45,line:'¿Qué hora es? Ah. Tarde, para ustedes.',mag:1.2,vel:1.15}}); }catch(e){}
+  try{ Object.assign(DUELO_FRASES,{
+    ssera:{ A:['En el foso no se saluda.','Muerdo primero, pregunto nunca.','Al cuello. Siempre al cuello.'],
+      D:['Las escamas aguantan. Vos no.','Pegá. Me gusta contar.','Te miro los hombros, no los ojos.'],
+      X:['¡Que caiga el foso entero!','¡Sangre fría, sangre fría…!','¡Todo o el barro!'] } }); }catch(e){}
+}catch(e){ console.error('[cap10] registro',e); } })();
+/* ==================== MÓDULO arco3/cap10_textos.js ==================== */
+/* ============================================================
+   ARCO III · CAPÍTULO 10 · «La Arena y la Corona» — textos (Hermes). Solo datos.
+   Título aprobado el 26/11. Canon del Arco III que entra acá (contexto v29.1 §3.5 y Biblia §5.5–5.6, §6.9):
+   · El gladiador hijo de Aries hace la prueba del brillo con la Égida de Aries (la Égida «tibia» con un Astrálida cerca).
+   · Se descubre que el rey Leomar está envenenado y que el Imperio pagó el golpe (el Canciller Varo Septimus).
+   · Se captura a Ambrós Lenk, que no habla («pregunta como quien pregunta la hora»; Olaf le bufa).
+   · Se elige la ruta: Corona (Casimir), Liga (Maela) o Lacre Roto (Selene, que en secreto ayuda). Severo no defiende ninguna.
+   · Valdris no remata a nadie: semilla de la deserción del Cap. 11. Varek marcha sobre el Bastión (Asalto en Tres Frentes, Cap. 11).
+   Lo que esta escaleta inventa para llenar huecos (propuesta): la arena de campaña en Puerto Lirio, el Prefecto de los Juegos,
+   el foso de Ssera, la Torre del Rey en Corvaine y el criado viejo que avisa. Los seis exclusivos de ruta quedan para el Cap. 11.
+   ============================================================ */
+LINES.cap10 = {
+  cartel: { n:10, titulo:'La Arena y la Corona', fecha:'12 de Sagitario de 3012' },
+  toasts: { xarius:'Xarius se suma: el gladiador invicto.', ssera:'Ssera Escama-Roja se suma: la luchadora del foso.', escoba:'«Escoba» (HV-7) se suma: barre el patio y algo más.',
+    libres:'Los gladiadores de la arena quedan libres.', brillo:'La Égida de Aries respondió a Xarius.', cartas:'Objeto clave: Cartas del Canciller.', frasco:'Objeto clave: Frasco del rey.',
+    lenk:'Ambrós Lenk, preso en el Bastión.', corona:'Ruta de la Corona: devolverle a Corvaine su rey.', liga:'Ruta de la Liga: una silla para los que nunca la tuvieron.',
+    lacre:'Ruta del Lacre Roto: desafiar al Tribunal y fundar algo propio.', capFin:'Fin del Capítulo 10' },
+  codex: { enemies: {
+    soldado_imperial:{tipo:'Legión · Imperio Soleán',zona:'Puerto Lirio (Cap. 10)',lore:'Corazas con un sol grabado y escudos que brillan como espejos. Marchan cantando el nombre de la Emperatriz, y lo cantan bien.'},
+    arquero_imperial:{tipo:'Arquero · Imperio Soleán',zona:'Puerto Lirio (Cap. 10)',lore:'Arcos de cuerno y flechas con la punta dorada, para que se vea de dónde vienen.'},
+    mago_solean:{tipo:'Mago de guerra · Imperio Soleán',zona:'Puerto Lirio (Cap. 10)',lore:'Semielfos de las academias del sudeste. Llaman «luz» a lo que tiran y «orden» a lo que queman.'},
+    gladiador_bestial:{tipo:'Gladiador encadenado',zona:'La arena de Puerto Lirio (Cap. 10)',lore:'Prisioneros de guerra que el Imperio hace pelear para divertir a la tropa. Pelean porque, si no, no comen.'},
+    prefecto_juegos:{tipo:'Prefecto de los Juegos · Imperio Soleán',zona:'La arena de Puerto Lirio (Cap. 10)',lore:'Organiza los juegos de campaña. Cree que la guerra es un espectáculo, y que él es quien elige el final.'},
+    sin_sello:{tipo:'Sin Sello · Inquisición',zona:'Torre del Rey, Corvaine (Cap. 10)',lore:'Los mismos enmascarados del Puente Viejo. No llevan escudo de nadie porque no responden a nadie que se pueda nombrar.'},
+    inquisidor_gris:{tipo:'Inquisidor · Inquisición de Sellos',zona:'Torre del Rey, Corvaine (Cap. 10)',lore:'Guantes grises y voz suave. Pregunta cosas que ya sabe para ver cómo mentís.'} } },
+  keyItems: {
+    cartas_septimus:{ n:'Cartas del Canciller', d:'Seis cartas con el sello del sol, firmadas por Varo Septimus. Hablan de «la cosecha de Corvaine» y de cuatro mil coronas de oro. Una tiene fecha de seis días antes del Puente Viejo.' },
+    frasco_leomar:{ n:'Frasco del rey', d:'Un frasquito de vidrio verde que estaba en la mesa de luz del rey Leomar. Hedda dice que huele a almendra amarga y a paciencia.' } },
+  scenes: {
+    // ---------------- Tramo 1 · «La Arena» ----------------
+    c10_consejo: [
+      ['title','La Égida tibia','12 de Sagitario de 3012, Bastión Gris',1.4], ['vig',0.3],
+      ['narr','La Égida de Aries sigue en la mesa del claustro. Nadie la tapó. Kiri entra por la ventana, que es como entra siempre, y deja tres tubos de cartas al lado del carnero de bronce.'],
+      ['say','kiri','Puerto Lirio. El Imperio armó una arena de campaña en el teatro viejo, para la tropa. Prisioneros de Brenmoor contra lo que sea. Las leí todas.','n'],
+      ['say','severo','Siempre las leés todas.','t'],
+      ['say','kiri','Así sé si apurarme. Esta vez me apuré: hay un gladiador que no perdió nunca. Ni una vez. Dicen que ni él sabe por qué.','o'],
+      ['say','severo','Ilian. ¿Qué sentiste cuando le pusiste la mano encima a la Égida?','t'],
+      ['say','ilian','Nada. Está tibia, nada más. Como si durmiera.','n'],
+      ['say','severo','Una Égida se entibia sola cuando se le acerca un hijo de su Astro. Lo escribió un juez que después borraron. Si ese gladiador no pierde nunca, quizás no es suerte.','n'],
+      ['say','nach','Entonces vamos a buscarlo. Y de paso sacamos a los de Brenmoor de esa arena.','d'],
+      ['say','maela','De paso, dice. Una arena llena de legionarios.','m'],
+      ['say','ilian','Entramos como público. Salimos como lo que somos.','d'],
+      ['hook','plan']
+    ],
+    c10_puerto: [
+      ['title','Puerto Lirio','15 de Sagitario',1.2], ['vig',0.35],
+      ['narr','Puerto Lirio huele a sal, a laurel y a cuero nuevo. En la bahía, veinte naves con velas doradas; en el muelle, una fila de legionarios que revisan a todo el que entra.'],
+      ['say','maela','Demasiados ojos. Por la playa de las redes.','n'],
+      ['say','nach','¿Y si nos ven?','o'],
+      ['say','ilian','Entonces que nos vean poco y mal.','m'],
+      ['hook','pelea'],
+      ['narr','Los cuerpos quedan entre las redes. Desde arriba se oye el teatro: tambores, un rugido que no es humano y la tropa gritando un nombre que no se entiende.']
+    ],
+    c10_foso: [
+      ['title','El foso','15 de Sagitario, debajo de la arena',1.2], ['vig',0.45],
+      ['narr','Debajo de las gradas hay un pozo de arena húmeda rodeado de rejas. Adentro, una mujer de escamas rojas da vueltas como si contara los pasos. Tiene un número pintado en el lomo.'],
+      ['show','ssera'],
+      ['say','ssera','Si vienen a comprar, no estoy en venta. Si vienen a pelear, bajen.','a'],
+      ['say','nach','Venimos a sacarlos a todos.','d'],
+      ['say','ssera','Eso dicen todos los que bajan. Después se mueren. En el foso se habla después de pelear.','m'],
+      ['hook','duelo'],
+      ['if',{flag:'c10_ssera_gana'},
+        [['say','ssera','…Bien. No pegás como los de arriba. Pegás como alguien que quiere irse.','n']],
+        [['say','ssera','Te caíste. Te levantaste. Arriba nadie se levanta. Está bien: abran la reja.','s']]],
+      ['say','ssera','Ssera. Escama-Roja, para los que gritan. Si sacan a los de abajo, voy con ustedes. Si no, me quedo y los saco yo.','d'],
+      ['hook','joinSsera']
+    ],
+    c10_arena: [
+      ['title','La arena de Puerto Lirio','15 de Sagitario, el teatro viejo',1.4], ['vig',0.2],
+      ['narr','El teatro viejo está lleno de legionarios. En el palco, un hombre de túnica dorada levanta la mano y la tropa se calla. Es el Prefecto de los Juegos.'],
+      ['say','prefecto','¡Soldados del Sol! Hoy, para ustedes, el Invicto. Hijo de nadie, esclavo de todos. ¡Que pelee!','h'],
+      ['narr','Al centro de la arena sale un hombre de piel tostada, sin casco, con un gladius gastado. Cuando la luz le da en el hombro, se le ve una marca: un carnero, como dibujado con brasa.'],
+      ['show','xarius'],
+      ['say','xarius','Otra vez. ¿Contra quién, hoy?','n'],
+      ['say','prefecto','¡Contra los rebeldes de Brenmoor que entraron por la playa! Creyeron que no los íbamos a ver.','m'],
+      ['say','ilian','…Nos vieron.','t'],
+      ['say','xarius','No peleo con gente que viene a sacar a los míos. Ponelos con los encadenados, si querés. Yo me siento.','n'],
+      ['narr','Xarius clava el gladius en la arena y se sienta al lado, de piernas cruzadas. La tropa silba. El Prefecto sonríe y suelta las cadenas de la puerta del fondo.'],
+      ['hook','ronda1'],
+      ['narr','Los encadenados se tiran al suelo y levantan las manos. Ninguno quería pelear. Nach les grita que se queden atrás y los cuenta: once.'],
+      ['say','prefecto','¡Basta de pan! ¡Arena! ¡Que la arena decida!','a'],
+      ['hook','ronda2'],
+      ['narr','El Prefecto cae de rodillas en el palco, con la túnica dorada llena de polvo. La tropa ya no grita. Algunos ya se fueron.'],
+      ['say','xarius','Nunca perdí. No sé por qué. Hoy tampoco perdí, y no peleé.','t'],
+      ['say','ilian','Venite con nosotros y averiguamos por qué.','n'],
+      ['say','xarius','¿Adónde?','o'],
+      ['say','ilian','A una casa con una armadura que te va a reconocer.','d'],
+      ['hook','libres'],
+      ['hook','joinXarius']
+    ],
+    c10_brillo: [
+      ['title','La prueba del brillo','19 de Sagitario, Bastión Gris',1.4], ['vig',0.3],
+      ['narr','Media compañía se amontona en el claustro. Los gladiadores liberados, con mantas sobre los hombros, miran desde la puerta. En un rincón, atado, un tribuno imperial que capturaron en la playa.'],
+      ['say','severo','Acercate. Despacio. No la toques.','n'],
+      ['narr','Xarius da tres pasos. Al cuarto, el carnero del pecho de la Égida se pone rojo, como un hierro que sale de la fragua. La marca del hombro de Xarius contesta: la misma luz, el mismo color.'],
+      ['say','xarius','Está caliente. Me está… ¿mirando?','o'],
+      ['say','severo','Te está reconociendo. Sos hijo de Karhos, el Astro de Aries. Un Astrálida. Por eso no perdés: tu padre no te deja.','n'],
+      ['say','nach','¿Y la Emperatriz? Ella también tiene una marca en el hombro, dicen.','o'],
+      ['say','tribuno','La Emperatriz desciende del León. Todos lo saben. Tiene la marca de oro.','a'],
+      ['say','severo','Una marca se pinta. El brillo no. Que se acerque a la suya, entonces, delante de todos, como hizo este hombre.','t'],
+      ['narr','El tribuno no contesta. Mira la Égida, que todavía brilla, y baja la vista.'],
+      ['say','ilian','Que lo suelten mañana. Y que cuente lo que vio.','m'],
+      ['hook','brillo']
+    ],
+    // ---------------- Tramo 2 · «La Corona» ----------------
+    c10_carta: [
+      ['title','Una carta sin sello','21 de Sagitario',1.2], ['vig',0.3],
+      ['if',{flag:'c10_con_casimir'},
+        [['narr','Casimir entra al claustro con una carta arrugada. No tiene sello. Tiene una mancha de cera de vela y una letra temblorosa.'],
+         ['say','casimir','Es de Bruno, el criado viejo del rey. Leomar vive. Lo tienen en la Torre del Rey, en Corvaine, «enfermo». Bruno dice que no es enfermedad.','t']],
+        [['narr','Severo entra al claustro con una carta arrugada que trajo un buhonero. No tiene sello, solo una mancha de cera de vela.'],
+         ['say','severo','Un criado del rey de Corvaine. Leomar vive, encerrado en la Torre del Rey. «Enfermo». El criado dice que no es enfermedad.','t']]],
+      ['say','maela','El Regente se fue al sur a recibir a la Emperatriz. La torre tiene la mitad de la guardia.','n'],
+      ['say','ilian','Entonces vamos ahora. Pocos y callados.','d'],
+      ['if',{flag:'c10_con_hedda'},[['say','hedda','Voy yo también. Si es veneno, lo voy a oler antes de que me lo digan.','a']],[]],
+      ['hook','plan']
+    ],
+    c10_torre: [
+      ['title','La Torre del Rey','25 de Sagitario, Corvaine, de noche',1.2], ['vig',0.5],
+      ['narr','Corvaine de noche es una ciudad de piedra negra y faroles apagados. La Torre del Rey se levanta sobre el río, con una sola ventana encendida arriba de todo.'],
+      ['say','nach','Una sola luz.','t'],
+      ['say','ilian','La de alguien que no duerme.','n'],
+      ['hook','pelea'],
+      ['narr','La guardia de la puerta queda en el suelo, sin un grito. Adentro, la escalera sube en caracol y huele a humedad y a vela.']
+    ],
+    c10_leomar: [
+      ['title','El rey enfermo','25 de Sagitario, la Torre del Rey',1.4], ['vig',0.5],
+      ['narr','La habitación de arriba es chica y está limpia. En la cama, un viejo flaquísimo con la barba blanca peinada. Abre los ojos cuando entran. Los tiene amarillos.'],
+      ['show','leomar'],
+      ['say','leomar','No son de la Rosa. La Rosa golpea antes de entrar. ¿Quiénes son?','t'],
+      ['say','ilian','Los que acusaron de matar a su nieto, Majestad. No lo matamos.','n'],
+      ['say','leomar','Lo sé. Edric me escribía cada semana. Me dijo que iba a volver por el Puente Viejo. Mi primo también lo sabía.','s'],
+      ['if',{flag:'c10_con_hedda'},
+        [['say','hedda','Ojos amarillos, uñas azules y esto en la mesa de luz. Almendra amarga. Una gota por día, para que parezca vejez. Lo están matando despacio.','a']],
+        [['say','severo','Ojos amarillos, uñas azules. Y este frasco en la mesa de luz. Esto no es vejez: es una gota por día.','t']]],
+      ['hook','frasco'],
+      ['say','leomar','Mi primo me trae el té él mismo, cada mañana. Es lo único que hace con cariño.','s'],
+      ['narr','El rey señala un cofre al pie de la cama. Adentro hay cartas con el sello del sol.'],
+      ['say','leomar','Las escondió acá porque nadie revisa el cuarto de un muerto. Léanlas.','n'],
+      ['say','severo','«Cuatro mil coronas de oro para la cosecha de Corvaine.» Firma Varo Septimus, Canciller del Imperio. Fecha: seis días antes del Puente Viejo.','t'],
+      ['say','nach','El Imperio pagó el golpe.','a'],
+      ['say','ilian','Y nos pagó a nosotros la culpa, sin preguntarnos.','d'],
+      ['hook','cartas'],
+      ['say','ilian','Majestad. Lo sacamos ahora.','d'],
+      ['say','leomar','No. Un rey que se escapa por la ventana no vuelve nunca por la puerta. Si quieren devolverme algo, devuélvanme la puerta.','n'],
+      ['hook','decide']
+    ],
+    c10_lenk: [
+      ['title','El que pregunta la hora','25 de Sagitario, la escalera',1.4], ['vig',0.55],
+      ['narr','Bajando, en el descanso de la escalera, hay un hombre sentado en un banquito, como si esperara un turno. Ropa de excavador demasiado limpia. Guantes grises.'],
+      ['show','lenk'],
+      ['say','lenk','Buenas noches. ¿Qué hora es?','n'],
+      ['narr','Olaf, en el hombro de Ilian, se eriza entero y bufa. Ilian nunca lo oyó bufar así.'],
+      ['say','ilian','…Te conozco.','t'],
+      ['say','lenk','Mucha gente me conoce. Pocos se acuerdan. Vos te acordás del ruido del techo, me imagino.','m'],
+      ['if',{flag:'c10_con_lina'},[['say','lina','Vos me ofreciste salvar Molle si declaraba contra ellos. Me diste la mano con esos guantes.','a'],['say','lenk','Y Molle se salvó, ¿no? Cumplí. Siempre cumplo.','n']],[]],
+      ['narr','De la oscuridad de abajo suben tres figuras sin escudo, y detrás un hombre con guantes iguales a los suyos.'],
+      ['say','lenk','No es nada personal. Es la hora.','n'],
+      ['hook','pelea'],
+      ['narr','Cuando cae el último, Lenk sigue sentado en el banquito. No intentó correr. Se saca el polvo de la rodilla.'],
+      ['say','lenk','Bueno. Lléveme. Pero sepan que no tengo nada para contarles que ustedes no sepan ya.','n'],
+      ['hook','preso']
+    ],
+    c10_valdris: [
+      ['title','El puente de Corvaine','26 de Sagitario, antes del alba',1.4], ['vig',0.5],
+      ['narr','En el puente sobre el río hay una sola figura. Armadura negra lacada, yelmo cerrado con una rosa grabada, espadón con la punta en el suelo. Detrás, diez soldados de la Rosa con antorchas.'],
+      ['show','valdris'],
+      ['say','sargento','¡Mi señor! ¡Llevan preso a uno de los grises!','o'],
+      ['narr','Valdris gira el yelmo despacio. Mira a Lenk, atado entre Nach y Maela. Mira a Nach. Se queda mirándolo un rato largo.'],
+      ['say','nach','…¿Qué?','o'],
+      ['narr','Valdris levanta el espadón, lo apoya en el hombro y se hace a un lado. Deja libre la mitad del puente.'],
+      ['say','sargento','¡Mi señor!','a'],
+      ['say','valdris','No vi a nadie.','n'],
+      ['narr','Es la primera vez que alguien del Cuervo le oye la voz. Es más joven de lo que pensaban.'],
+      ['say','maela','Caminen. No corran.','d'],
+      ['hook','cruzan']
+    ],
+    // ---------------- Tramo 3 · «La elección» ----------------
+    c10_interrogatorio: [
+      ['title','La celda del claustro','29 de Sagitario, Bastión Gris',1.4], ['vig',0.5],
+      ['narr','Ambrós Lenk está sentado en la celda más seca del claustro, con las manos en las rodillas. Le dejaron los guantes. Se los pidió con mucha educación.'],
+      ['say','severo','Inquisición de Sellos. La oficina sin registro. ¿A quién le responde?','t'],
+      ['say','lenk','A la hora. Siempre a la hora.','n'],
+      ['say','severo','¿Quién te mandó a Kael-Varn hace diecisiete años?','a'],
+      ['say','lenk','Me preguntan cosas que ya saben, juez. Pregúntenme algo que no sepan. Por ejemplo, qué hora es.','m'],
+      ['narr','Olaf, desde la puerta, le bufa otra vez. Lenk le sonríe al gato.'],
+      ['say','lenk','Ese gato se acuerda mejor que vos, muchacho.','n'],
+      ['say','ilian','Dejémoslo. No va a hablar.','t'],
+      ['say','severo','No. Pero está acá, y no allá. Eso ya es mucho.','n']
+    ],
+    c10_ruta: [
+      ['title','Tres caminos','1 de Capricornio, el claustro',1.6], ['vig',0.35],
+      ['narr','Primer día del invierno. Sobre la mesa del claustro están la Égida de Aries, las cartas del Canciller y el frasco verde del rey. Alrededor, todos los que tienen algo que decir.'],
+      ['if',{flag:'c10_con_casimir'},
+        [['say','casimir','La Corona. Corvaine no es el Regente: es un viejo envenenado en una torre. Lo curamos, le devolvemos la puerta y que abdique en alguien que lo merezca. El reino que nos acusó nos va a deber la verdad.','d']],
+        [['say','elowen','La Corona. Corvaine no es el Regente: es un viejo envenenado en una torre. Devolverle el trono es devolverle la verdad al reino que nos acusó.','d']]],
+      ['say','maela','La Liga. Iskarra, los barones, Hirka, los exiliados. Nunca nos dieron una silla en la mesa de las Casas. Ahora traemos la nuestra.','d'],
+      ['narr','Severo desdobla una hoja escrita con una letra que conoce de memoria, la misma de la nota de Castel Brenn.'],
+      ['say','severo','Y esto llegó anoche, sin firma. «El Lacre Roto. Una paz sobre una mentira es una deuda con intereses. No le pidan permiso al Tribunal: júzguenlo.» Es de Selene.','t'],
+      ['say','nach','¿Y vos, Severo? ¿Cuál?','o'],
+      ['say','severo','Ninguna. Yo quiero la verdad sin una guerra de fe. La Corona les va a costar tiempo y un rey que quizás no vive. La Liga les va a costar un ejército de gente que no se quiere entre sí. El Lacre Roto les va a costar todo lo demás.','n'],
+      ['say','ilian','…','t'],
+      ['?',[
+        {label:'La Corona: devolverle a Corvaine su rey', do:[['hook','corona'],['say','ilian','Le devolvemos la puerta a Leomar. Y que el que la cruce después sea alguien que no mande a matar a un chico en un puente.','d'],['say','maela','…Está bien. Pero cuando haya que sentarse a la mesa, la silla de Iskarra va adelante.','a']]},
+        {label:'La Liga: una silla para los sin Corona', do:[['hook','liga'],['say','ilian','Nos sentamos con los que nunca tuvieron silla. Nosotros tampoco la tuvimos.','d'],['say','casimir','Una federación de gente que no se quiere. Que tengas suerte. Voy a estar ahí cuando la necesites.','t']]},
+        {label:'El Lacre Roto: juzgar al Tribunal', do:[['hook','lacre'],['say','ilian','Si el que miente es el que juzga, hay que juzgarlo. Sin pedirle permiso.','d'],['say','maela','Nos vas a poner en contra a medio continente.','a'],['say','ilian','Ya están en contra. Ahora van a saber por qué.','n']]}
+      ],'¿A qué orden servimos?'],
+      ['say','severo','Lo anoto en el Libro de Lacre. Con fecha. Para que nadie diga después que fue sin querer.','n']
+    ],
+    c10_fin: [
+      ['title','La marcha de la Rosa','2 de Capricornio, la torre del cuervo',1.4], ['vig',0.4],
+      ['narr','Al amanecer, Kiri baja en picada desde la torre del cuervo y casi se cae en el patio.'],
+      ['say','kiri','¡Varek! Varek Mor sale de Corvaine con toda la Rosa. Toda. Estandartes, máquinas, los jinetes negros. Vienen para acá.','o'],
+      ['say','maela','¿Cuántos días?','d'],
+      ['say','kiri','Doce. Diez, si no duermen. Y adelante, en la vanguardia, va el caballero negro.','n'],
+      ['say','nach','El del puente.','t'],
+      ['say','ilian','Que vengan. El Bastión tiene paredes nuevas.','d'],
+      ['say','severo','Y tres puertas. Varek va a querer entrar por las tres a la vez.','t'],
+      ['narr','Esa noche nadie duerme en el Bastión. En el patio, la herrería trabaja hasta tarde. Olaf se sienta en la muralla norte, mirando el camino, y no se baja.'],
+      ['narr','Al lado de Olaf, en la muralla, se para el constructo viejo del patio, el que barre. Deja la escoba apoyada en la almena y mira el camino también.'],
+      ['if',{flag:'c10_con_kett'},[['say','kett','HV-7. Si viene la Rosa, vos barrés para afuera. ¿Entendido?','d']],[['say','nach','¿Ese también pelea?','o'],['say','ilian','Parece que sí.','n']]],
+      ['hook','joinEscoba'],
+      ['hook','finCap']
+    ]
+  },
+  cast: {
+    c10_titulo:[], c10_consejo:['ilian','nach','maela','severo','kiri'], c10_puerto:['ilian','nach','maela'], c10_foso:['nach','ssera'],
+    c10_arena:['ilian','nach','xarius','prefecto'], c10_brillo:['ilian','nach','severo','xarius','tribuno'], c10_carta:['ilian','maela','severo','casimir','hedda'],
+    c10_torre:['ilian','nach'], c10_leomar:['ilian','nach','severo','hedda','leomar'], c10_lenk:['ilian','lina','lenk','olaf'], c10_valdris:['nach','maela','valdris','sargento'],
+    c10_interrogatorio:['ilian','severo','lenk','olaf'], c10_ruta:['ilian','nach','maela','severo','casimir','elowen'], c10_fin:['ilian','nach','maela','severo','kiri','olaf','kett','escoba']
+  },
+  aff: { scene: { c10_arena:[['nach','xarius',2]], c10_brillo:[['ilian','xarius',2]], c10_foso:[['nach','ssera',2]], c10_leomar:[['ilian','severo',1]],
+    c10_valdris:[['nach','maela',1]], c10_fin:[['ilian','nach',2]] } },
+  fichas: {
+    xarius: { numero:40, nombre:'Xarius', edad:'24 (propuesta)', raza:'Astrálida (hijo de Karhos, Aries)', clase:'Gladiador', faccion:'Ninguna (ex esclavo de la arena)', cita:'Nunca perdí. No sé por qué.',
+      nota:'Piel tostada, sin casco, gladius gastado y una marca de carnero en el hombro que brilla cerca de la Égida de Aries. Invicto en la arena sin saber por qué; su prueba del brillo desmiente la marca de la Emperatriz.' },
+    ssera: { numero:51, nombre:'Ssera Escama-Roja', edad:'s/d', raza:'Bestial (reptil, propuesta)', clase:'Bestia', faccion:'Ninguna (luchadora de foso)', cita:'En el foso se habla después de pelear.',
+      nota:'Mujer de escamas rojas con un número pintado en el lomo que raspa todas las noches. Peleaba en el foso de la arena de Puerto Lirio. Seca, desconfiada y leal a los de abajo. (Diseño propuesto en esta versión.)' },
+    escoba: { numero:59, nombre:'«Escoba» (HV-7)', edad:'s/d (asterii)', raza:'Constructo (sin signo)', clase:'Autómata', faccion:'El Bastión', cita:'…(barre)',
+      nota:'Constructo asterii de patios y claustros que despertó con el Bastión vivo. Barre. Le hace caso a Kett y sigue a Olaf. Nadie le enseñó a pelear, y pelea con la escoba igual.' }
+  },
+  diario: {
+    chron: {
+      c10_consejo:{h:'El invicto',t:['Kiri trajo noticias de una arena en Puerto Lirio y de un gladiador que no pierde. Severo cree que la Égida lo va a reconocer.']},
+      c10_arena:{h:'La arena',t:['Xarius se negó a pelear contra nosotros y se sentó en la arena. Sacamos a once encadenados y al invicto.']},
+      c10_brillo:{h:'La prueba del brillo',t:['La Égida se puso roja cuando Xarius se acercó. Su marca contestó. Una marca se pinta; el brillo no. Que la Emperatriz se acerque a la suya.']},
+      c10_leomar:{h:'El rey',t:['Leomar vive y lo envenenan de a una gota por día. Las cartas del Canciller lo dicen claro: el Imperio pagó el golpe, seis días antes del puente.']},
+      c10_lenk:{h:'Los guantes grises',t:['El capataz de Kael-Varn estaba sentado en la escalera, esperando. Olaf le bufó como nunca. Lo trajimos preso. No va a hablar.']},
+      c10_valdris:{h:'El puente de Corvaine',t:['El caballero negro miró a Nach un rato largo y se hizo a un lado. «No vi a nadie.» Tiene la voz más joven de lo que pensábamos.']},
+      c10_ruta:{h:'Tres caminos',t:['Casimir quiere la Corona, Maela la Liga y Selene, desde lejos, el Lacre Roto. Severo no quiere ninguna. Elegimos.']},
+      c10_fin:{h:'La Rosa viene',t:['Varek sale de Corvaine con toda la Rosa. Doce días. El caballero negro va adelante.']}
+    },
+    people: { xarius:'Xarius. Invicto, hijo de Aries, y todavía no lo cree.', ssera:'Ssera. Escamas rojas, número raspado.', escoba:'Escoba. Barre. Sigue a Olaf.', lenk:'Ambrós Lenk. Pregunta la hora.' }
+  }
+};
+LINES.epigrafe[10] = { t:'«Una marca se pinta. El brillo no.»', de:'Severo Lanz, notas del Libro de Lacre' };
+try{ ARC.merge(10); }catch(e){ console.error('[arco3] textos cap 10',e); }
+/* ==================== MÓDULO arco3/cap10_mundo.js ==================== */
+/* ============================================================
+   ARCO III · CAPÍTULO 10 · «La Arena y la Corona» (v55 · 30/11/2026 · textos LINES.cap10)
+   Tramo 1 · La arena: c10_consejo, c10_puerto (pelea en la playa), c10_foso (duelo con Ssera), c10_arena (dos rondas, jefe el Prefecto; Xarius), c10_brillo.
+   Tramo 2 · La Corona: c10_carta, c10_torre, c10_leomar (veneno y cartas del Canciller), c10_lenk (jefe el Inquisidor; Lenk preso), c10_valdris.
+   Tramo 3 · La elección: c10_interrogatorio, c10_ruta (Corona · Liga · Lacre Roto), c10_fin (Varek marcha; Escoba), c10_avance (cierre de esta versión).
+   El fin del Cap. 9 (c9_avance) sigue acá: CPALIAS c9_avance → c10_titulo.
+   ============================================================ */
+(function(){
+const L10=()=>LINES.cap10||{};
+const tst=k=>{ if(!AUTO) toast(String((L10().toasts||{})[k]||''),2600); };
+const mark=x=>{ try{ window.__LDC_ARCO2=(window.__LDC_ARCO2||[]).concat([x]); }catch(e){} };
+const noche=k=>(c)=>{ c.fillStyle='rgba(10,14,40,'+k+')'; c.fillRect(0,0,W,H); };
+async function painted(bg,name,hk,opt){ opt=opt||{}; mark('>'+name); try{ arc2SpFix(); }catch(e){} try{ arc3Art(); }catch(e){} try{ arc10Art(); }catch(e){} if(opt.music) playMusic(musUbic('escena',name,opt.music)); const st=await stageIn(bg,name,opt.ms||600,opt);
+  await playScene(name,stageCtx(st,ARC.hooks(typeof hk==='function'?hk(st):(hk||{})))); hideDialog(); mark('<'+name); await PFXI.cover('C9',opt.out||400); return st; }
+const lvlCore=()=>{ try{ const v=Object.values(G.party||{}).map(m=>m.lvl|0).sort((a,b)=>b-a).slice(0,6); return Math.max(20,Math.round(v.reduce((a,b)=>a+b,0)/Math.max(1,v.length))); }catch(e){ return 22; } };
+const inParty=id=>!!((G.party||{})[id]||(G.away||{})[id]);
+const heal=()=>Object.values(G.party).forEach(m=>{ const s=stats(m); m.pv=s.pv; m.pm=s.pm; });
+const revive=()=>Object.values(G.party).forEach(m=>{ if(m.pv<=0) m.pv=1; });
+const solo=(scene,ids)=>{ try{ const a=findCast(scene); for(let i=a.length-1;i>=0;i--) if(ids.includes(a[i])&&!inParty(a[i])) a.splice(i,1); }catch(e){} };
+const rep=(k,d)=>{ G.flags.rep=Object.assign({},G.flags.rep,{[k]:((G.flags.rep||{})[k]|0)+d}); };
+const join=(id,n)=>{ if(inParty(id)){ if((G.away||{})[id]) ARC.back(id); return; } ARC.join(id,n); tst(id); ARC.log('rec:'+id); };
+const BZ=()=>window.__LDC_BASZ||null;
+
+/* ---------- el Bastión en el Cap. 10: reclutas nuevos en el Libro de Lacre, ventanas de expediciones y visitas ---------- */
+try{ Object.assign(BASD.libro,{xarius:['c10_arena'],ssera:['c10_foso'],escoba:['c10_fin']}); }catch(e){}
+try{ Object.values(BASD).forEach(v=>{ if(Array.isArray(v)) v.forEach(x=>{ if(x&&Array.isArray(x.cap)&&x.cap[1]===9) x.cap=[x.cap[0],10]; }); }); }catch(e){}
+try{ for(const k in BASD) if(BASD[k]&&typeof BASD[k]==='object'&&!Array.isArray(BASD[k])&&BASD[k].gualterio==='Guerrero') Object.assign(BASD[k],{xarius:'Gladiador',ssera:'Bestia',escoba:'Autómata'}); }catch(e){}
+['c10_consejo','c10_carta','c10_ruta'].forEach(id=>{ try{ ARC.step(id,'pre',()=>{ const z=BZ(); return z?z.visitar(id):null; }); }catch(e){} });
+['c10_arena','c10_torre'].forEach(id=>{ try{ ARC.step(id,'pre',()=>{ const z=BZ(); return z?z.campana():null; }); }catch(e){} });
+
+/* ---------- el duelo del foso ---------- */
+async function dueloFoso(){ const opts=['nach','ilian','maela'].filter(id=>(G.party||{})[id]); let p=opts[0]||'ilian';
+  if(!AUTO&&opts.length>1){ hideDialog(); p=await choose(opts.map((id,i)=>({label:CHAR[id].name,sub:(DUELO_SENA[id]||DUELO_SENA._).name+' · '+(DUELO_SENA[id]||DUELO_SENA._).sub,value:id,cls:i?'':'primary',auto:!i,icon:'go'})),'¿Quién baja al foso?')||p; }
+  playMusic('jefe'); const r=await DUELO.run({p,e:'ssera',eName:'Ssera Escama-Roja',bg:'ruinas',title:'El foso',endE:25,endP:20,lines:'ssera'});
+  if(r&&r.win) ARC.set('c10_ssera_gana'); ARC.log('duelo:ssera:'+(r&&r.win?'gana':'pierde')); playMusic(musUbic('escena','c10_foso','arena')); }
+
+ARC.cap(10,{
+  order:['c10_titulo','c10_consejo','c10_puerto','c10_foso','c10_arena','c10_brillo','c10_carta','c10_torre','c10_leomar','c10_lenk','c10_valdris','c10_interrogatorio','c10_ruta','c10_fin','c10_avance'],
+  names:{c10_titulo:'Capítulo 10',c10_consejo:'La Égida tibia',c10_puerto:'Puerto Lirio',c10_foso:'El foso',c10_arena:'La arena',c10_brillo:'La prueba del brillo',
+    c10_carta:'Una carta sin sello',c10_torre:'La Torre del Rey',c10_leomar:'El rey enfermo',c10_lenk:'El que pregunta la hora',c10_valdris:'El puente de Corvaine',
+    c10_interrogatorio:'La celda del claustro',c10_ruta:'Tres caminos',c10_fin:'La marcha de la Rosa',c10_avance:'Continuará'},
+  steps:{
+    async c10_titulo(){ try{ arc3Art(); arc10Art(); }catch(e){} if((G.away||{}).maela) ARC.back('maela'); await ARC.card(10); },
+    // ---- Tramo 1 · «La arena» ----
+    async c10_consejo(){ await painted('ruinas','c10_consejo',{plan:async()=>{ ARC.log('c10:plan_arena'); }},{music:'estandartes'}); },
+    async c10_puerto(){ const n=lvlCore();
+      await painted('costa','c10_puerto',st=>({ pelea:async()=>{ await ARC.fightIn(st,{zone:'rio',party:null,music:'batalla',enemies:[['soldado_imperial',n],['arquero_imperial',n],['soldado_imperial',n],['mago_solean',n]]}); revive(); } }),{music:'fiordo'}); heal(); },
+    async c10_foso(){ const n=lvlCore();
+      await painted('ruinas','c10_foso',{duelo:async()=>{ await dueloFoso(); }, joinSsera:async()=>join('ssera',n)},{music:'arena',over:noche(0.35)}); heal(); },
+    async c10_arena(){ const n=lvlCore();
+      await painted('aurea','c10_arena',st=>({
+        ronda1:async()=>{ await ARC.fightIn(st,{zone:'ruinas',party:null,music:'arena',enemies:[['gladiador_bestial',n],['gladiador_bestial',n],['gladiador_bestial',n]],endAt:{key:'gladiador_bestial',pv:0.4}}); revive(); },
+        ronda2:async()=>{ await ARC.fightIn(st,{zone:'ruinas',party:null,boss:true,music:'jefe',enemies:[['prefecto_juegos',n+2],['mago_solean',n],['soldado_imperial',n]]}); revive(); ARC.log('jefe:prefecto'); },
+        libres:async()=>{ ARC.set('gladiadores_libres'); rep('brenmoor',1); tst('libres'); },
+        joinXarius:async()=>join('xarius',n) }),{music:'arena'}); heal(); try{ SAVES.auto('capitulo'); }catch(e){} },
+    async c10_brillo(){ await painted('ruinas','c10_brillo',{brillo:async()=>{ ARC.set('brillo_xarius'); G.flags.egidas=Object.assign({},G.flags.egidas,{aries_xarius:1}); tst('brillo'); ARC.log('brillo:xarius'); }},{music:'vispera'}); },
+    // ---- Tramo 2 · «La Corona» ----
+    async c10_carta(){ if(inParty('casimir')) ARC.set('c10_con_casimir'); if(inParty('hedda')) ARC.set('c10_con_hedda'); solo('c10_carta',['casimir','hedda']);
+      await painted('ruinas','c10_carta',{plan:async()=>{ ARC.log('c10:plan_torre'); }},{music:'intriga'}); },
+    async c10_torre(){ const n=lvlCore();
+      await painted('castel','c10_torre',st=>({ pelea:async()=>{ await ARC.fightIn(st,{zone:'ruinas',party:null,music:'batalla',enemies:[['capitan_rosa',n],['ballestero',n],['soldado',n],['ballestero',n]]}); revive(); } }),{music:'intriga',over:noche(0.5)}); heal(); },
+    async c10_leomar(){ solo('c10_leomar',['hedda']);
+      await painted('casa','c10_leomar',{
+        frasco:async()=>{ ARC.key('frasco_leomar'); tst('frasco'); ARC.set('leomar_veneno'); },
+        cartas:async()=>{ ARC.key('cartas_septimus'); tst('cartas'); ARC.set('cartas_septimus'); },
+        decide:async()=>{ ARC.set('leomar_queda'); } },{music:'lluvia_murallas',over:noche(0.35)}); try{ SAVES.auto('capitulo'); }catch(e){} },
+    async c10_lenk(){ const n=lvlCore(); if(inParty('lina')) ARC.set('c10_con_lina'); solo('c10_lenk',['lina']);
+      await painted('casa','c10_lenk',st=>({
+        pelea:async()=>{ await ARC.fightIn(st,{zone:'ruinas',party:null,boss:true,music:'jefe',enemies:[['inquisidor_gris',n+2],['sin_sello',n],['sin_sello',n]]}); revive(); ARC.log('jefe:inquisidor'); },
+        preso:async()=>{ ARC.set('lenk_preso'); tst('lenk'); ARC.log('lenk:preso'); } }),{music:'intriga',over:noche(0.5)}); heal(); },
+    async c10_valdris(){ await painted('castel','c10_valdris',{cruzan:async()=>{ ARC.set('valdris_deja'); ARC.log('valdris:deja'); }},{music:'vispera',over:noche(0.45)}); },
+    // ---- Tramo 3 · «La elección» ----
+    async c10_interrogatorio(){ await painted('ruinas','c10_interrogatorio',{},{music:'intriga',over:noche(0.3)}); },
+    async c10_ruta(){ if(inParty('casimir')) ARC.set('c10_con_casimir'); solo('c10_ruta',['casimir']);
+      const ruta=(k,t)=>async()=>{ G.flags.ruta=k; ARC.set('ruta_'+k); tst(t); ARC.log('ruta:'+k); };
+      await painted('ruinas','c10_ruta',{corona:ruta('corona','corona'),liga:ruta('liga','liga'),lacre:ruta('lacre','lacre')},{music:'jueces'});
+      if(!G.flags.ruta){ G.flags.ruta='corona'; ARC.set('ruta_corona'); } try{ SAVES.auto('capitulo'); }catch(e){} },
+    async c10_fin(){ const n=lvlCore(); if(inParty('kett')) ARC.set('c10_con_kett'); solo('c10_fin',['kett']);
+      await painted('ruinas','c10_fin',{joinEscoba:async()=>join('escoba',n), finCap:async()=>{ ARC.set('cap10_ok'); await ARC.capEnd(10); }},{music:'vispera',over:noche(0.3)}); },
+    async c10_avance(){ // v55: fin de lo jugable en esta versión; el autoguardado queda y la próxima versión sigue con el Capítulo 11
+      mark('avance'); if(AUTO){ await new Promise(r=>setTimeout(r,3000)); return; }
+      stopMusic(); playMusic('title'); hideDialog();
+      setScene({draw(c,dt){ drawBG(c,'noche',dt); c.fillStyle='rgba(0,0,0,.4)'; c.fillRect(0,80,W,120); c.textAlign='center'; c.fillStyle='#f4e8c8'; c.font='24px "Marcellus SC", Georgia, serif'; c.fillText('Capítulo 10 · La Arena y la Corona',W/2,118);
+        c.fillStyle='#e0b860'; c.font='700 '+FSZ(13)+'px "Alegreya Sans SC", system-ui, sans-serif'; c.fillText('EL CAPÍTULO 11 SIGUE EN LA PRÓXIMA VERSIÓN',W/2,146); c.fillStyle='#d9dfec'; c.font='14px Alegreya, Georgia, serif'; c.fillText('Tu partida quedó guardada acá.',W/2,172); }});
+      await fadeTo(0,600); await choose([{label:'Volver al título',value:1,cls:'primary',icon:'back'}],'Fin del Capítulo 10'); try{ location.reload(); }catch(e){} await new Promise(()=>{}); }
   }});
 })();
 /* ==================== MÓDULO viaje.js ==================== */
@@ -36118,7 +36561,7 @@ function presoPuesta(){ const S=LINES.scenes&&LINES.scenes.campamento; if(!Array
     presoSienta:async()=>{ if(!sv) return; if(walk){ await walk; walk=null; } sv.base='sit'; sv.at=T; } }; }}; }
 // rec: registro de ranura con el que se retoma (para no repetir combates ya ganados en ese tramo)
 /* fix27 M4 · guardados: alias de tramos renombrados (Arco II: 'viejo':'nuevo') y tramo desconocido sin volver al prólogo en silencio */
-const CPALIAS={c6_avance:'c6_puerta',c6_fin_t2:'c6_lamar',c6_fin:'c7_titulo',c7_fin_t1:'c7_entrega',c7_fin_t2:'c7_plazas',c7_avance:'c8_titulo',c8_avance:'c9_titulo'}; // v30/v31: el fin de cada tramo de una versión sigue en el tramo siguiente
+const CPALIAS={c6_avance:'c6_puerta',c6_fin_t2:'c6_lamar',c6_fin:'c7_titulo',c7_fin_t1:'c7_entrega',c7_fin_t2:'c7_plazas',c7_avance:'c8_titulo',c8_avance:'c9_titulo',c9_avance:'c10_titulo'}; // v30/v31: el fin de cada tramo de una versión sigue en el tramo siguiente
 function cpOk(cp){ if(ORDER.includes(cp)) return cp; const a=CPALIAS[cp]; return (a&&ORDER.includes(a))?a:null; }
 function lastValid(skip){ let b=null; SLOTS.forEach(id=>{ if(id===skip) return; const r=SAVES.read(id); if(!r||!cpOk(r.cp)||['prologo','titulo'].includes(r.cp)) return; if(!b||(r.ts||0)>(b.rec.ts||0)) b={id,rec:r}; }); return b; }
 async function badSave(id,rec){ SAVES.block=true; hideDialog(); if(id==='auto'&&rec) try{ store.set('slot_auto_aparte',rec); }catch(e){} /* el autoguardado de tramo desconocido queda aparte antes de que otro lo pise */ try{ await fadeTo(0,200); }catch(e){}
