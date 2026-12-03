@@ -10638,12 +10638,15 @@ const CFADE=0.3;
 // fix 3 (N3): el árbol que tapa a un personaje ya no se redibuja al 30 % recortado al rectángulo del personaje (dejaba un parche
 // rectangular y follaje sobre la cara). Se redibuja con una máscara elíptica suave centrada en el cuerpo: casi transparente sobre
 // cara y torso, un velo leve en el contorno (se nota que está detrás) y 0 en el borde de la elipse, así no queda ningún corte recto.
-const OCCM={c:null,g:null}, OCCA=[[0,0.04],[0.45,0.07],[0.78,CFADE*0.62],[0.93,CFADE*0.3],[1,0]];
+const OCCM={c:null,g:null}, OCCP=new Map(), OCCA=[[0,0.04],[0.45,0.07],[0.78,CFADE*0.62],[0.93,CFADE*0.3],[1,0]];
 function softOcc(c,spr,os,sx,sy,iw,ih,ix,iy,ex,feet,rx,ah){ // ex,feet: centro de los pies; rx: medio ancho; ah: alto del sprite
   const pw=Math.max(1,Math.ceil(iw*os)), ph=Math.max(1,Math.ceil(ih*os));
-  if(!OCCM.c){ OCCM.c=document.createElement('canvas'); OCCM.c.width=128; OCCM.c.height=192; OCCM.g=OCCM.c.getContext('2d'); }
-  if(OCCM.c.width<pw||OCCM.c.height<ph){ OCCM.c.width=Math.max(OCCM.c.width,pw); OCCM.c.height=Math.max(OCCM.c.height,ph); OCCM.g=OCCM.c.getContext('2d'); }
-  const g=OCCM.g; g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.imageSmoothingEnabled=false; g.globalCompositeOperation='copy';
+  /* v56 (Brian: «en el Bosque Hondo baja mucho el FPS»): 'copy' y 'destination-in' componen sobre TODO el lienzo auxiliar, y ese lienzo
+     crecía al tamaño del árbol más grande visto (en el bosque, cientos de veces por cuadro). Ahora hay un lienzo por tamaño redondeado a 16 px,
+     del tamaño justo del recorte: el mismo dibujo, con una fracción del trabajo. */
+  const kw=(pw+15)&~15, kh=(ph+15)&~15, key=kw*4096+kh; let L=OCCP.get(key);
+  if(!L){ const cv=document.createElement('canvas'); cv.width=kw; cv.height=kh; L={c:cv,g:cv.getContext('2d')}; if(OCCP.size>48) OCCP.clear(); OCCP.set(key,L); }
+  OCCM.c=L.c; OCCM.g=L.g; const g=OCCM.g; g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.imageSmoothingEnabled=false; g.globalCompositeOperation='copy';
   g.drawImage(spr,sx,sy,pw,ph,0,0,pw,ph);
   const cy=feet-ah*0.55, ry=ah*0.55+5; // elipse de apenas debajo de los pies a apenas arriba de la cabeza
   g.globalCompositeOperation='destination-in'; g.setTransform(os,0,0,os*ry/rx,(ex-ix)*os,(cy-iy)*os);
@@ -10651,6 +10654,22 @@ function softOcc(c,spr,os,sx,sy,iw,ih,ix,iy,ex,feet,rx,ah){ // ex,feet: centro d
   g.fillRect(-(ex-ix)-1,-(cy-iy)*rx/ry-1,pw/os+2,(ph/os)*rx/ry+2);
   g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over';
   c.drawImage(OCCM.c,0,0,pw,ph,ix,iy,iw,ih); }
+/* v56: todos los árboles que tapan a un mismo personaje se juntan en un solo recorte y se enmascaran UNA vez (antes, una máscara por árbol:
+   en el Bosque Hondo eran decenas por cuadro). Se dibujan en orden de profundidad, cada uno solo en su parte del rectángulo: se ve igual. */
+const OTR=[];
+function softOccN(c,list,x0,y0,x1,y1,ex,feet,rx,ah){ const os=2, iw=x1-x0, ih=y1-y0; if(iw<=0||ih<=0) return;
+  const pw=Math.ceil(iw*os), ph=Math.ceil(ih*os), kw=(pw+15)&~15, kh=(ph+15)&~15, key=kw*4096+kh; let L=OCCP.get(key);
+  if(!L){ const cv=document.createElement('canvas'); cv.width=kw; cv.height=kh; L={c:cv,g:cv.getContext('2d')}; if(OCCP.size>48) OCCP.clear(); OCCP.set(key,L); }
+  const g=L.g; g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.imageSmoothingEnabled=false; g.globalCompositeOperation='source-over'; g.clearRect(0,0,kw,kh);
+  if(list.length>1) list.sort((a,b)=>a.y-b.y);
+  for(const o of list){ const s=o.S||1, ix=Math.max(x0,o.bx), iy=Math.max(y0,o.by), w=Math.min(x1,o.bx+o.bw)-ix, h=Math.min(y1,o.by+o.bh)-iy; if(w<=0||h<=0) continue;
+    g.drawImage(o.spr,(ix-o.bx)*s,(iy-o.by)*s,w*s,h*s,(ix-x0)*os,(iy-y0)*os,w*os,h*os); }
+  const cy=feet-ah*0.55, ry=ah*0.55+5;
+  g.globalCompositeOperation='destination-in'; g.setTransform(os,0,0,os*ry/rx,(ex-x0)*os,(cy-y0)*os);
+  const gr=g.createRadialGradient(0,0,0,0,0,rx); for(const [t,a] of OCCA) gr.addColorStop(t,'rgba(0,0,0,'+a+')'); g.fillStyle=gr;
+  g.fillRect(-(ex-x0)-1,-(cy-y0)*rx/ry-1,pw/os+2,(ph/os)*rx/ry+2);
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over';
+  c.drawImage(L.c,0,0,pw,ph,x0,y0,iw,ih); }
 function makeZone(def){
   const z=Object.assign({kind:'zona',danger:0,npcs:[],props:[],triggers:[],rivals:[],fixed:[],exits:[],marks:{},ambient:def.ambient||def.bgZone},def);
   const w=z.w, h=z.h, MW=Math.ceil(w/2), MH=Math.ceil(h/2);
@@ -10815,7 +10834,8 @@ function makeZone(def){
     DL.sort((a,b)=>a.y-b.y);
     for(const d of DL){ if(d.draw) d.draw(c); else if(d.spr) c.drawImage(d.spr,d.x+(d.ox||0),d.y+(d.oy||0));
       if(!ents||d._ns) continue; const x0=d.bx!=null?d.bx:d.x-14, y0=d.by!=null?d.by:d.y-56, x1=x0+(d.bw!=null?d.bw:28), y1=y0+(d.bh!=null?d.bh:58);
-      for(const o of VIS){ if(o.y<=d.y||o.bx>=x1||o.bx+o.bw<=x0||o.by>=y1||o.by+o.bh<=y0) continue; const ix=Math.max(x0,o.bx), iy=Math.max(y0,o.by), iw=Math.min(x1,o.bx+o.bw)-ix, ih=Math.min(y1,o.by+o.bh)-iy, os=o.S||1; if(iw>0&&ih>0){ if(o.kind==='tree') softOcc(c,o.spr,os,(ix-o.bx)*os,(iy-o.by)*os,iw,ih,ix,iy,(x0+x1)/2,d.bh!=null?y1-6:d.y,(x1-x0)/2,d.bh!=null?Math.max(16,d.bh-36):48); else c.drawImage(o.spr,(ix-o.bx)*os,(iy-o.by)*os,iw*os,ih*os,ix,iy,iw,ih); } } }
+      OTR.length=0; for(const o of VIS){ if(o.y<=d.y||o.bx>=x1||o.bx+o.bw<=x0||o.by>=y1||o.by+o.bh<=y0) continue; const ix=Math.max(x0,o.bx), iy=Math.max(y0,o.by), iw=Math.min(x1,o.bx+o.bw)-ix, ih=Math.min(y1,o.by+o.bh)-iy, os=o.S||1; if(iw>0&&ih>0){ if(o.kind==='tree') OTR.push(o); else c.drawImage(o.spr,(ix-o.bx)*os,(iy-o.by)*os,iw*os,ih*os,ix,iy,iw,ih); } }
+      if(OTR.length) softOccN(c,OTR,x0,y0,x1,y1,(x0+x1)/2,d.bh!=null?y1-6:d.y,(x1-x0)/2,d.bh!=null?Math.max(16,d.bh-36):48); }
     for(const s of SMOKE){ for(const p of s.list){ if(p.x<cx-14||p.x>cx+W+14||p.y<cy-14||p.y>cy+H+14) continue; const r=1+Math.min(4,p.age*1.1*s.size); c.globalAlpha=Math.max(0,0.8-p.age/4.5)*(s.dark?0.85:0.7); c.fillStyle=p.age<0.4&&s.fire?'#ffb060':s.col; c.beginPath(); c.arc(Math.round(p.x),Math.round(p.y),r,0,TAU); c.fill(); } } c.globalAlpha=1;
     c.restore(); c.imageSmoothingEnabled=sm; };
   z.drawOver=(c,cam,dt)=>{ z.build(); dt=clamp(dt||0,0,0.1); const cx=camX(cam), cy=camY(cam);
@@ -11548,7 +11568,7 @@ const TX={
   gra_ex_huellas:[[null,'Huellas de lobo alrededor del corral. Dos, grandes. Dan vueltas y vueltas.','n']],
   gra_ex_molinito:[[null,'Un molinito que muele poco y chirría mucho.','m']],
   // --- Sauces ---
-  npc_sauces_pescador:[[null,'Del otro lado del arroyo acampan unos con arcos. Me sacaron las truchas y la caña.','a','Pescador'],[null,'La caña tiene nombre grabado. Si la ven, es la mía. Las truchas ya no tienen arreglo.','s','Pescador'],[null,'Si me la traen, les pago con lo que tengo. Que no es mucho.','n','Pescador']],
+  npc_sauces_pescador:[[null,'Del otro lado del arroyo acampan unos con arcos. Me sacaron las truchas y la caña.','a','Pescador'],[null,'La caña tiene nombre grabado. Si la ven, es la mía. Las truchas ya no tienen arreglo.','s','Pescador'],[null,'Acampan pasando el vado, al este, al lado de unas rocas. Si los sacan de ahí y revisan sus cosas, la caña tiene que estar.','t','Pescador'],[null,'Si me la traen, les pago con lo que tengo. Que no es mucho.','n','Pescador']],
   npc_sauces_herbolaria:[[null,'La niebla de los sauces cura la tos y enferma el ánimo. Busco ruda, por si ven.','n','Herbolaria'],[null,'Al sur, en las rocas, hay una grieta que usan los zorros. Ellos saben atajos que nosotros no.','t','Herbolaria']],
   sau_ex_gruta:[[null,'La boca de una cueva, tapada a medias con tablas. Huele a humo y a guiso.','n']],
   sau_ex_zorro:[[null,'Una grieta angosta en la roca, con huellas de zorro. Un olfato fino podría seguirlas.','t']],
@@ -11557,8 +11577,8 @@ const TX={
   sq_sau_mojon_suelto:[[null,'Medio tapado por las ramas del sauce, el cuervo grabado. Debajo, una marca chica: «H · II» y una flecha al sur.','n'],['ilian','¿Dos? Entonces en algún lado hay una uno.','t']],
   sq_sau_mojon_again:[[null,'«H · II». La flecha apunta al sur, hacia el pantano.','n']],
   // C-01 La caña del pescador
-  npc_sauces_pescador_again:[[null,'Ellos siguen del otro lado. Yo, de este. Y la caña, con ellos.','s','Pescador']],
-  npc_sauces_pescador_c2:[[null,'¿Los sacaron del vado? Entonces mis cosas quedaron tiradas del otro lado.','o','Pescador']],
+  npc_sauces_pescador_again:[[null,'Ellos siguen del otro lado. Yo, de este. Y la caña, con ellos.','s','Pescador'],[null,'Primero hay que sacarlos del vado. Después, revisen su campamento, al este, junto al fuego.','t','Pescador']],
+  npc_sauces_pescador_c2:[[null,'¿Los sacaron del vado? Entonces mis cosas quedaron tiradas en su campamento.','o','Pescador'],[null,'Pasando el vado, al este, junto al fuego apagado. Busquen entre las mantas: la caña dice «la Flaca».','t','Pescador']],
   npc_sauces_pescador_dev:[['ilian','¿Esta es la Flaca?','m'],[null,'¡La Flaca! Pensé que ya la estaban usando de leña.','o','Pescador'],[null,'Lo que me iban a pagar las truchas en Hollin. Está en la caja de aparejos. Es suyo.','h','Pescador'],['nach','Le puso nombre a la caña. Este hombre me cae bien.','h']],
   npc_sauces_pescador_vado:[[null,'Me mudé al vado. Acá pican mejor, y veo quién cruza antes de que me vea.','h','Pescador']],
   npc_sauces_pescador_vado_again:[[null,'La Flaca y yo les debemos una. Un pescador se acuerda de lo que debe.','n','Pescador']],
@@ -11820,7 +11840,7 @@ Z.sauces=makeZone({id:'sauces',name:'Bosque de Sauces',sub:'Camino del Brezo',bi
     {id:'npc_sauces_pescador_vado',spr:'aldeano',name:'Pescador',x:550,y:424,face:-1,need:'sq_cana_dev',talk:'npc_sauces_pescador_vado',again:'npc_sauces_pescador_vado_again'},{id:'npc_sauces_herbolaria',spr:'aldeana',name:'Herbolaria',x:250,y:430,face:-1,talk:'npc_sauces_herbolaria',wander:{x:220,y:420,w:70,h:24}}],
   props:[{id:'sau_cofre1',x:122,y:96,kind:'cofre',items:{antidoto:1,oro:10}},{id:'sau_cofre2',x:838,y:566,kind:'cofre',items:{pocion:1}},{id:'sau_mojon',x:204,y:252,kind:'examinable',save:true,text:'sq_sau_mojon',before:'moj1',beforeLines:'sq_sau_mojon_suelto',again:'sq_sau_mojon_again',sets:'moj2',label:'Mojón del cuervo'},
     // misiones MVP · C-01 La caña del pescador (lejos de la figura de Maela del vado, 520,332)
-    {id:'sau_ex_bandidos',x:660,y:340,kind:'examinable',need:'c2',text:'sau_ex_bandidos',before:'sq_cana',beforeLines:'sau_ex_bandidos_suelto',again:'sau_ex_bandidos_again',sets:'sq_cana_tiene',label:'Las cosas de los bandidos',run:api=>{ if(!api.flag('sq_cana_dev')) api.toast('La Flaca (caña)',2200); }},
+    {id:'sau_ex_bandidos',x:660,y:340,kind:'examinable',need:'c2',text:'sau_ex_bandidos',before:'sq_cana',beforeLines:'sau_ex_bandidos_suelto',again:'sau_ex_bandidos_again',sets:'sq_cana_tiene',label:'Las cosas de los bandidos',bang:['sq_cana&!sq_cana_tiene'],run:api=>{ if(!api.flag('sq_cana_dev')) api.toast('La Flaca (caña)',2200); }},
     {id:'sau_cofre_aparejos',x:572,y:430,kind:'cofre',need:'sq_cana_dev',items:{oro:10},label:'Abrir la caja de aparejos',msg:'En la caja de aparejos: 10 coronas, envueltas en un trapo que huele a trucha.'},
     {id:'sau_ex_gruta',x:862,y:108,kind:'examinable',text:'sau_ex_gruta'},{id:'sau_ex_zorro',x:320,y:530,kind:'examinable',text:'sau_ex_zorro',icon:'huella'}],
   triggers:[{id:'c2',x:466,y:286,w:110,h:96,scene:'sauces',battle:{enemies:['bandido','bandido','arquero','arquero'],fixed:true,noAuto:true,music:'batalla',zone:'sauces'},need:'!c2',once:true,sets:'c2',caravanTo:'linde'}],
@@ -12068,7 +12088,10 @@ const SIDE=[ [[168,576],[150,590],[60,600],[0,610]], [[360,438],[350,360],[330,2
   // pulido A04 (Arco I): senderos a los 5 nodos nuevos. Del Bosque Hondo a la Senda de los carboneros; del camino de la Aldea a la Orilla del Varne;
   // de Hollin al sur: Albardón → Granja abandonada → Paso del Juncal (borde norte del Bastión)
   [[1136,438],[1146,452],[1152,468]], // orilla este del Puente Viejo: une el camino (el río lo cortaba en la grilla de 8 px)
-  [[1284,576],[1316,552],[1352,530],[1380,520]], [[1310,650],[1262,646],[1226,640],[1196,640]],
+  // v56 (Brian: «la Orilla del Varne queda del otro lado de la Senda de los carboneros y después van a Hollin atravesando todo»): el Cap. 2 sigue un
+  // solo camino hacia el oeste. Aldea → Senda de los carboneros (al suroeste, al borde del bosque) → Orilla del Varne (sobre el río) → por la orilla
+  // este, río arriba, hasta el Puente Viejo, y de ahí al oeste a Hollin.
+  [[1340,720],[1316,752],[1290,778],[1268,790]], [[1268,790],[1236,784],[1210,772],[1192,760]], [[1192,760],[1186,700],[1178,620],[1164,540],[1152,468]],
   [[168,576],[186,640],[232,704],[284,748],[320,770]], [[320,770],[372,792],[428,802],[480,800]], [[480,800],[540,796],[596,800],[646,790]] ];
 const SIDEC=SIDE.map(s=>catmull(s,4));
 const NODES=[
@@ -12089,8 +12112,8 @@ const NODES=[
   {id:'vesper',x:1430,y:660,zone:null,label:'Camino a Vesper',kind:'borde',closed:true,deny:'deny_vesper_cap2'},
   // Arco I (Hefesto · Tanda 0): nodos de los Caps. 2 a 5 (plan-caps-2-5.md 2.x). Pulido A04: con senderos SIDE (arriba).
   // Cada uno aparece cuando su capítulo lo abre (need); la orilla este (carboneros, sirga) se sella al cerrar el Cap. 2 (oeste_c2).
-  {id:'carboneros',x:1380,y:520,zone:'carboneros',label:'Senda de los carboneros',kind:'bosque',lvl:6,need:'c2_senda',get closed(){ return hasFlag('oeste_c2'); },deny:'deny_orilla_este',entry:{x:104,y:154,face:1,dir:'E'}},
-  {id:'sirga',x:1196,y:640,zone:'sirga',label:'Orilla del Varne',kind:'campo',lvl:7,need:'c2_orilla',get closed(){ return hasFlag('oeste_c2'); },deny:'deny_orilla_este',entry:{x:104,y:162,face:1,dir:'E'}},
+  {id:'carboneros',x:1268,y:790,zone:'carboneros',label:'Senda de los carboneros',kind:'bosque',lvl:6,need:'c2_senda',get closed(){ return hasFlag('oeste_c2'); },deny:'deny_orilla_este',entry:{x:104,y:154,face:1,dir:'E'}},
+  {id:'sirga',x:1192,y:760,zone:'sirga',label:'Orilla del Varne',kind:'campo',lvl:7,need:'c2_orilla',get closed(){ return hasFlag('oeste_c2'); },deny:'deny_orilla_este',entry:{x:104,y:162,face:1,dir:'E'}},
   {id:'albardon',x:320,y:770,zone:'albardon',label:'Albardón del sur',kind:'pantano',lvl:8,need:'c4_sur',entry:{x:104,y:156,face:1,dir:'E'}},
   {id:'granja_vieja',x:480,y:800,zone:'granja_vieja',label:'Granja abandonada',kind:'granja',lvl:10,need:'c5_granja',entry:{x:104,y:250,face:1,dir:'E'}},
   {id:'juncal',x:646,y:790,zone:'juncal',label:'Paso del Juncal',kind:'pantano',lvl:11,need:'c5_juncal',closed:true,deny:'deny_juncal',entry:null}];
@@ -13611,24 +13634,33 @@ const LINES = {
       ['say','ilian','¡Lina, el río! ¡Seguí el río hacia el sur!','a','§5'],
       // v51.2 (Brian: «que a Lina se la lleven cautiva unos soldados de la Rosa, para que se entienda que no puede volver»): coherente con
       // el Cap. 7 (Lina, testigo de la Rosa: «dijo la verdad que le dejaron decir») y el Cap. 8 (la liberan en Molle)
+      // v56 (Brian, 02/12: «que se vea que los soldados la llevan por la fuerza; ella, con tristeza y shock; Bertram acaba de morir, nada de humor; música más triste»)
+      ['hook','linaDuelo','§5'], // la música baja y entra «Lluvia en las murallas»
+      ['narr','Del otro lado del fuego, Lina no se mueve. Mira el cuerpo de Bertram tirado en las tablas, a diez pasos, y no parpadea.','§5'],
+      ['say','lina','Bertram… Bertram, levantate. Dale, viejo. Levantate.','s','§5'],
       ['turn','lina','§5'],
-      ['show','rosa_a','§5'], ['show','rosa_b','§5'], ['ono','rosa_a','¡ALTO AHÍ!','#e08a8a','§5'],
-      ['narr','Del humo salen dos soldados de la Rosa, con los tabardos chamuscados.','§5'],
-      ['drag',['rosa_a','rosa_b'],54,0,700,'§5'],
-      ['say','lina','¡Atrás! ¡Atrás, perros!','a','§5'],
+      ['show','rosa_a','§5'], ['show','rosa_b','§5'], ['ono','rosa_a','¡ESA ES DEL CUERVO!','#e08a8a','§5'],
+      ['narr','Del humo salen dos soldados de la Rosa, con los tabardos chamuscados y las espadas desnudas.','§5'],
+      ['drag',['rosa_a','rosa_b'],54,0,900,'§5'],
+      ['say','lina','No. No, no. ¡Suéltenme!','o','§5'],
       ['anim','lina','attack','§5'], ['sfx','hit','§5'], ['shake',2,'§5'],
-      ['narr','Lina tira un tajo con la daga. El primero lo para con el escudo; el segundo la agarra del brazo y se lo retuerce hasta que la daga cae.','§5'],
-      ['anim','lina','low','§5'], ['sfx','hit','§5'],
+      ['narr','Lina tira un tajo a ciegas, con los ojos llenos de lágrimas. El primero lo para con el escudo y le pega con el pomo en la cara.','§5'],
+      ['anim','lina','hit','§5'], ['sfx','hit','§5'], ['shake',3,'§5'],
+      ['narr','El segundo le retuerce el brazo hasta que la daga cae entre las tablas. La obligan a arrodillarse.','§5'],
+      ['anim','lina','low','§5'],
       ['emote','nach','anger','§5'], ['say','nach','¡LINA!','s','§5'],
       ['step','nach',-10,'§5'], ['shake',4,'§5'], ['ono',null,'¡FFUUM!','#ffb060',200,150,'§5'],
       ['narr','Nach se tira hacia el fuego. La pared de tablones encendidos lo devuelve de un golpe de calor.','§5'],
       ['step','nach',10,'§5'],
-      ['say','lina','¡No! ¡Váyanse! ¡No vuelvan por mí!','s','§5'],
-      ['say','lina','¡Y Bertram me debe un banquito! ¡Lo cobro igual!','s','§5'],
+      ['say','lina','¡No vengan! ¡Se van a quemar! ¡Váyanse!','s','§5'],
+      ['narr','La levantan de los brazos. Lina no pelea más: se da vuelta para mirar a Bertram mientras la arrastran, los pies raspando las tablas.','§5'],
+      ['whisper','lina','Perdoname, viejo. No llegué.','s','§5'],
       ['anim','lina',null,'§5'],
-      ['narr','La arrastran entre los dos hacia el humo. Lina patalea hasta el final.','§5'],
-      ['drag',['lina','rosa_a','rosa_b'],-150,0,1800,'§5'], ['hide','lina','§5'], ['hide','rosa_a','§5'], ['hide','rosa_b','§5'],
-      ['say','ilian','Se la llevaron viva. Viva vale algo para ellos. Para nosotros también.','t','§5'],
+      ['drag',['lina','rosa_a','rosa_b'],-60,0,1600,'§5'], ['wait',500,'§5'], ['shake',1,'§5'],
+      ['drag',['lina','rosa_a','rosa_b'],-100,0,1900,'§5'], ['hide','lina','§5'], ['hide','rosa_a','§5'], ['hide','rosa_b','§5'],
+      ['wait',900,'§5'],
+      ['say','ilian','Se la llevaron viva. Viva vale algo para ellos.','t','§5'],
+      ['say','nach','Para nosotros también. La vamos a buscar.','s','§5'],
       ['narr','En el caos, Lina desaparece entre el humo.','§!5'],
       ['dlg','low'], ['bars',0], ['cam','reset'], ['vig',0.2],
       // plano pintado: acercamiento ×2 al caballero en su cornisa (FIGPUENTE, js/p5_world.js); la caja va abajo para no taparlo
@@ -20158,24 +20190,28 @@ const S={
   // Unísono por capas (Hefesto): mismos tiempos de golpes, movimientos y fin que la versión anterior (5,0 s; golpes 3,14 / 3,8 / 4,05)
   // UNÍSONO · El Asedio (Nach + Ilian; ex «Muro y Flecha», docs/unisonos-diseno.md §1.5). Nach carga de hombro con Don Pico atravesado,
   // abre el hueco un palmo (ranura de luz PixelLab) e Ilian tira por ahí; al final clava la espada (polvo PixelLab). Golpes en 3,14 / 3,8 / 4,05 como siempre.
-  unison_asedio:[dim(0,0.8,0.35),cm(0,1.2,'between',0.45),sf(0,'imp'),fx(0,'bars','screen',{dur:5.0}),fx(0,'uni_frame','screen',{dur:5.0}),fx(0,'uni_veil','between',{dur:5.0}),
-    ci(0.3),an(0.2,'guard',{pose:'asedio_a'}),an(0.2,'cast',{who:'partner'}),fx(0.15,'aura','user',{pal:'steel',dur:0.5,w:32}),fx(0.2,'aura','partner',{pal:'lacre',dur:1.55}),fx(0.4,'runes','user',{pal:'gold',dur:0.4,r:34}),
-    fx(0.35,'uni_link','partner',{dur:1.35}),
-    mv(0.6,'walkTo',{dur:0.5,center:true,dx:4}),fx(0.62,'dust','user',{n:4}),fx(0.85,'dust','user',{n:3}),
-    an(1.12,'guard',{pose:'asedio_b'}),sf(1.2,'rumble'),sh(1.2,5),fx(1.2,'dustring','user',{r:30}),fx(1.2,'dust','user',{n:7}),
-    sf(1.45,'seal'),cm(1.5,1.1,'between',0.4),fx(1.6,'uni_emblem','between',{dur:2.45,scale:1.6,dive:2.3,lift:92}),fl(2.06,'#ffe9a8',0.14),sh(2.06,3),
-    ti(1.7,'Unísono · El Asedio'),an(1.72,'guard',{pose:'asedio_lift'}),
-    fx(1.75,'sheet','user',{key:'fxa:as_ranura',loop:true,dur:1.45,dy:-40,dx:10,fin:0.12,pulse:9,fb:'glint',fbo:{pal:'gold',gy:0.8,dur:0.4}}),sf(1.75,'blip'),
-    mv(2.1,'walkTo',{who:'partner',dur:0.22,toUser:true}),mv(2.36,'jump',{who:'partner',dy:52,dx:14,dur:0.3}),cm(2.35,1.04,'between',0.4),an(2.5,'shoot',{who:'partner'}),
-    fx(2.9,'uni_rays','allEnemies',{dur:1.15,pulses:[0.24,0.9],lift:92}),
-    fx(2.9,'fan','partner',{all:true,pal:'lacre',per:4,flight:0.22}),sf(2.9,'blip'),fx(2.9,'speed','screen',{dur:0.4}),fx(2.95,'feathers','user',{n:2}),hit(3.14,'allEnemies',0),sf(3.14,'hit'),sh(3.14,3),fx(3.14,'impact','eachEnemy',{pal:'crow',s:1.2}),
-    an(3.2,'guard',{pose:'asedio_b'}),fx(3.2,'sheet','user',{key:'fxa:as_ranura_fin',dy:-40,dx:10}),fx(3.22,'dust','user',{n:4}),an(3.2,'shoot',{who:'partner'}),
-    an(3.56,'guard',{pose:'asedio_lift'}),fx(3.58,'sheet','user',{key:'fxa:as_ranura',loop:true,dur:0.42,dy:-40,dx:10,fin:0.06,pulse:12}),
-    fx(3.6,'fan','partner',{all:true,pal:'gold',per:3,flight:0.18,arc:-6}),hit(3.8,'allEnemies',1),sf(3.8,'hit'),sh(3.8,3),fx(3.8,'impact','eachEnemy',{pal:'gold',s:1.3}),
-    fx(4.0,'sheet','user',{key:'fxa:as_ranura_fin',dy:-40,dx:10}),
+  // v56 (Brian, 02/12: «que no se peguen tanto; que Ilian tire la flecha en el momento en que Nach atraviesa, como los ataques unidos de Suikoden»):
+  // Ilian se queda en su lugar con el arco; Nach se planta con Don Pico, carga y ATRAVIESA la fila enemiga; la flecha de Ilian llega justo cuando Nach
+  // pasa (1.er golpe), Nach se da vuelta y barre mientras Ilian tira la segunda (2.º), y el remate es el escudo clavado con la última flecha encima (3.º).
+  // Mismos tiempos de golpe que antes (3,14 / 3,8 / 4,05) y mismo final (5,0 s): la lógica y el azar del combate no cambian.
+  unison_asedio:[dim(0,0.8,0.35),cm(0,1.15,'between',0.45),sf(0,'imp'),fx(0,'bars','screen',{dur:5.0}),fx(0,'uni_frame','screen',{dur:5.0}),fx(0,'uni_veil','between',{dur:5.0}),
+    ci(0.3),an(0.2,'guard',{pose:'asedio_a'}),fx(0.15,'aura','user',{pal:'steel',dur:0.6,w:32}),fx(0.2,'aura','partner',{pal:'lacre',dur:1.2}),fx(0.4,'runes','user',{pal:'gold',dur:0.4,r:34}),
+    fx(0.35,'uni_link','partner',{dur:1.2}),
+    mv(0.6,'walkTo',{dur:0.45,center:true,dx:-26}),fx(0.62,'dust','user',{n:4}),fx(0.85,'dust','user',{n:3}),
+    an(1.1,'guard',{pose:'asedio_b'}),sf(1.15,'rumble'),sh(1.15,4),fx(1.15,'dustring','user',{r:28}),
+    sf(1.45,'seal'),fx(1.5,'uni_emblem','between',{dur:1.2,scale:1.4,dive:1.1,lift:92}),ti(1.6,'Unísono · El Asedio'),
+    an(1.9,'cast',{who:'partner'}),fx(1.95,'glint','partner',{pal:'gold',gy:0.45,dur:0.5}),fx(2.0,'charge','user',{pal:'steel',dur:0.55}),sf(2.0,'blip'),
+    an(2.45,'attack'),fx(2.5,'speed','screen',{dur:0.5}),cm(2.5,1.08,'between',0.3),
+    an(2.72,'shoot',{who:'partner'}),fx(2.74,'fan','partner',{all:true,pal:'lacre',per:2,flight:0.38}),sf(2.74,'blip'),
+    mv(2.9,'dashThrough',{dur:0.24}),fx(2.92,'thrust','allEnemies',{len:70}),
+    hit(3.14,'allEnemies',0),sf(3.14,'hit'),sh(3.14,4),fx(3.14,'impact','eachEnemy',{pal:'crow',s:1.3}),fl(3.14,'#fff2d0',0.1),
+    an(3.35,'attack'),fx(3.45,'bigslash','allEnemies',{pal:'steel',R:56,thk:14,style:'h',sy:0.6,lift:24}),
+    an(3.42,'shoot',{who:'partner'}),fx(3.44,'fan','partner',{all:true,pal:'gold',per:3,flight:0.3,arc:-6}),
+    hit(3.8,'allEnemies',1),sf(3.8,'hit'),sh(3.8,3),fx(3.8,'impact','eachEnemy',{pal:'gold',s:1.3}),
+    an(3.86,'guard',{pose:'asedio_lift'}),an(3.86,'shoot',{who:'partner'}),fx(3.88,'fan','partner',{all:true,pal:'lacre',per:1,flight:0.16}),
     fl(4.02,'#fff2d0',0.2),fx(4.0,'boom','eachEnemy',{pal:'lacre',R:20}),fx(4.05,'uni_shock','allEnemies',{dur:1.0}),hit(4.05,'allEnemies',2),sf(4.05,'crit'),sh(4.05,8),
-    mv(4.15,'land',{who:'partner',dur:0.18}),cm(4.4,1,'center',0.45),dim(4.4,0,0.45),mv(4.4,'back',{who:'partner',dur:0.25}),mv(4.4,'back',{dur:0.22}),
-    an(4.63,'guard',{pose:'asedio_plant'}),fx(4.73,'sheet','user',{key:'fxa:as_plantar',dx:12,dy:2,fb:'dustring',fbo:{r:22}}),fx(4.73,'glint','user',{pal:'gold',gx:12,gy:0.35}),sf(4.73,'seal'),sh(4.73,3),ap(4.74,'user'),end(5.0)],
+    an(4.06,'guard',{pose:'asedio_plant'}),fx(4.08,'sheet','user',{key:'fxa:as_plantar',dx:12,dy:2,fb:'dustring',fbo:{r:22}}),
+    cm(4.4,1,'center',0.45),dim(4.4,0,0.45),mv(4.45,'back',{dur:0.32}),fx(4.6,'glint','user',{pal:'gold',gx:12,gy:0.35}),sf(4.62,'seal'),ap(4.74,'user'),end(5.0)],
   // UNÍSONO · La Seña (Maela + Ilian, docs/unisonos-diseno.md §2.5). Ilian se adelanta y marca la seña de Hagen en el suelo (PixelLab), la seña
   // estalla hacia arriba (1.º golpe, Ilian), Maela entra con el viento y barre (barrido PixelLab, 2.º golpe), remate y «En marcha» al grupo.
   unison_sena:[dim(0,0.8,0.35),cm(0,1.15,'between',0.45),sf(0,'rumble'),fx(0,'bars','screen',{dur:5.0}),fx(0,'uni_frame','screen',{dur:5.0,pal:'sena',tag:'LA SEÑA'}),fx(0,'uni_veil','between',{dur:5.0,pal:'sena',fpal:'wind'}),
@@ -22004,7 +22040,13 @@ function memberLeaves(id){ const eq=G.equip&&G.equip[id]; if(eq) Object.values(e
    +20 % de PV y +12 % de ataque (ver docs del proyecto: análisis de balance v52). La EXP y el oro por enemigo no cambian. */
 const SEIS_OFF=/[#&]cinco=1/.test(location.hash||''); // solo pruebas: comparar el balance con el grupo de 5
 function PSIZE(){ try{ if(SEIS_OFF) return 5; return (G&&G.flags&&G.flags.seis)||(G&&G.party&&G.party.dov)?6:5; }catch(e){ return 5; } }
-const SEIS_PV=1.2, SEIS_ATK=1.12; // calibrado con la simulación (ver docs del proyecto)
+const SEIS_PV=1.2, SEIS_ATK=1.12;
+/* v56 (Brian, 02/12: «la dificultad normal sigue siendo baja, no es muy desafiante»). Medición con la partida automática (semilla 1, hasta el Cap. 10):
+   el grupo terminaba los combates comunes con 72 % de PV en promedio y los de jefe con 49 %. Meta: ~60 % en comunes y ~35 % en jefes.
+   Normal sube el PV de los enemigos y su ATQ/MAG (el ATQ pesa más: el daño es A²/(A+D)). Historia sigue como antes (×0,75, sin esto).
+   En #prueba no se aplica salvo &difn=1 (para medir), así las huellas de la prueba automática no cambian. */
+const DIF_N={pv:1.1,atk:1.12,pvJ:1,atkJ:1}; /* los jefes quedan igual: con +8 % de PV y +14 % de ATQ el automático perdía 8 de 14, y con +7 % de ATQ, 5 */ const DIFN_TEST=/[#&]difn=1/.test(location.hash||'');
+function difNormal(){ if(AUTO&&!DIFN_TEST) return null; return DIF_N; } // calibrado con la simulación (ver docs del proyecto)
 function partyOrder(list){ if(!G.order) return list.slice(); const ix=id=>{ const i=G.order.indexOf(id); return i<0?99+list.indexOf(id):i; }; return list.slice().sort((a,b)=>ix(a)-ix(b)); }
 function snapshot(){ return JSON.parse(JSON.stringify(G)); }
 /* v21 · enemigos VISIBLES del mapa (rivales con nombre y grupos fijos de lugar): una vez vencidos no vuelven.
@@ -22159,6 +22201,7 @@ async function runBattle(cfg){
   partyOrder(cfg.party).forEach(id=>{ if(G.party[id]){ B.units.push(partyUnit(G.party[id])); markMet(id); } });
   const counts={}; cfg.enemies.forEach((k,i)=>{ const u=enemyUnit(k,i); if(cfg.rows && cfg.rows[i]) u.row=cfg.rows[i]; B.units.push(u); });
   if(B.units.filter(u=>u.side==='p').length>=6){ B.seis=true; B.units.forEach(u=>{ if(u.side!=='e') return; u.pv=u.pvMax=Math.round(u.pvMax*SEIS_PV); u.atk=Math.round(u.atk*SEIS_ATK); u.mag=Math.round(u.mag*SEIS_ATK); }); } // v52
+  { const d=difNormal(); if(d&&!(CUR.hist||(!AUTO&&store.get('dif','normal')==='historia'))){ B.difN=true; B.units.forEach(u=>{ if(u.side!=='e') return; const J=B.units.some(v=>v.side==='e'&&v.boss); const kp=J?d.pvJ:d.pv, ka=J?d.atkJ:d.atk; u.pv=u.pvMax=Math.round(u.pvMax*kp); u.atk=Math.round(u.atk*ka); u.mag=Math.round(u.mag*ka); }); } } // v56: Normal más exigente
   if(!AUTO&&(CUR.hist||store.get('dif','normal')==='historia')){ B.hist=true; B.units.forEach(u=>{ if(u.side!=='e') return; u.pv=u.pvMax=Math.round(u.pvMax*0.75); u.atk=Math.round(u.atk*0.75); u.mag=Math.round(u.mag*0.75); }); } // v53: modo Historia
   try{ if(typeof BAS!=='undefined') BAS.battleStart(B); }catch(e){ console.error(e); } // v53: comida del Bastión y archivo
   layout(B); B.units.forEach(u=>{ u.x=u.hx+(u.side==='e'?-160:160); u.y=u.hy; });
@@ -22274,7 +22317,7 @@ function uniBest(B,u){ const av=uniAvail(B,u); if(!av.length) return null; const
   const k=av.find(x=>x!=='brindis_sentencia')||av[0]; return act(k,UNI[k].target==='enemy'?big():null); }
 // líneas del corte: la principal o una alternativa (nunca la versión con eco, reservada); azar solo de la interfaz, no del combate
 function uniCorte(k){ let L=null; try{ const U=LINES.unisono[k]; const alts=[U.corte].concat(U.corteAlt||[]).filter(Boolean); L=alts[Math.floor(Math.random()*alts.length)]; }catch(e){} return L||null; }
-function logBattle(B,res){ (CUR.blog||(CUR.blog=[])).push({zone:B.zone,res,d:(B.dlog||[]).slice(),u:B.units.map(u=>[u.id,u.pv,u.pm||0,Math.round((u.imp||0)*1000)/1000,JSON.stringify(u.st),u.ct|0,u.row,u.turns||0])}); }
+function logBattle(B,res){ (CUR.blog||(CUR.blog=[])).push({zone:B.zone,res,d:(B.dlog||[]).slice(),u:B.units.map(u=>[u.id,u.pv,u.pm||0,Math.round((u.imp||0)*1000)/1000,JSON.stringify(u.st),u.ct|0,u.row,u.turns||0,u.pvMax|0,u.side,u.boss?1:0])}); }
 function syncParty(B){ B.units.filter(u=>u.side==='p').forEach(u=>{ const m=G.party[u.id]; if(!m) return; m.pv=u.pv; m.pm=u.pm; m.imp=Math.floor(u.imp); m.row=u.row; }); }
 
 // Solo pruebas ('#prueba&mix=1'): política determinista que recorre técnicas, Ímpetu, objetos, defensa y filas.
@@ -23731,7 +23774,7 @@ function drawActor(c,a,alpha){ const [anim,t]=actorAnim(a); const o=a._o||(a._o=
   if(a.spr==='ilian'){ o.olaf=!!a.olaf; o.weapon=(G&&G.party.ilian&&G.party.ilian.weapon)||'arco'; }
   o.dir=actorDir(a); let sp=a.spr; o.npc=NPCV.on(a)?NPCV.seedOf(a):null; // NPC genéricos: variante estable por vecino (js/npc.js)
   // Severo preso (arte de Brian): mientras viaja en la carreta o sigue encadenado, fuera de combate
-  if(sp==='severo'&&G&&(!G.party.severo||(G.flags&&G.flags.severo==='cadena'))&&SPR.has('severoPreso')) sp='severoPreso';
+  if(sp==='severo'&&G&&((G.flags&&G.flags.severo==='cadena')||!(G.party.severo||(G.away&&G.away.severo)||(G.flags&&G.flags.severo)))&&SPR.has('severoPreso')) sp='severoPreso'; /* v56: con grilletes solo antes de sumarse o si viaja encadenado (hasta Hollin); fuera del grupo activo ya no */
   if(anim==='sit'&&sitStands(a,sp)){ o.anim=(SPK.typing&&SPK.id&&SPK.id===a.id)?'talk':'idle'; o.t=T+(a.ph||0); }
   SPR.draw(c,sp,Math.round(a.x),Math.round(a.y-(a.jump?jumpY(a):0)),o); }
 /* v27 · «sentados» de pie (pedido de Brian, 23/10/2026). Las hojas PNG de humanos (PixelLab + derivadas de tools/art/pl128.py) no
@@ -25096,7 +25139,7 @@ function victoryScreen(B,info){
       bars.appendChild(st); body.appendChild(bars); c.appendChild(body); cards.appendChild(c); });
     V.appendChild(cards);
     const go=btn('vict-go','Continuar ▸',()=>done()); V.appendChild(go);
-    UI.stage.appendChild(V);
+    UI.stage.appendChild(V); try{ const rs=UI.stage.getBoundingClientRect(); if(rs.height<560||rs.width<720) V.classList.add('cmp'); if(rs.height<380) V.classList.add('cmp2'); }catch(e){} /* v56: victoria compacta en pantallas chicas */
     let fin=false; const done=()=>{ if(fin) return; fin=true; timers.forEach(clearTimeout); advanceFn=null; V.classList.add('out'); setTimeout(()=>V.remove(),AUTO?0:180); B.winInfo=null; res(); };
     advanceFn=()=>done(); if(!AUTO) setTimeout(()=>{ try{ go.focus({preventScroll:true}); }catch(e){} },80);
     if(AUTO) setTimeout(done,2);
@@ -25453,7 +25496,7 @@ const CXT={
       listo:'Las tres marcas dicen lo mismo: algo quedó guardado en la Linde, entre las raíces.',
       hecho:'En el hueco de la Linde había coronas viejas, una pluma y una nota firmada «H.». Hagen anduvo por acá.',
       tarde:'Las marcas siguen en los mojones. El camino del Brezo queda atrás hasta que volvamos.'},
-    cana:{n:'La caña del pescador',pedido:'Unos arqueros acampados en los Sauces le sacaron las truchas y la caña a un pescador. La caña tiene nombre.',
+    cana:{n:'La caña del pescador',pedido:'Unos arqueros acampados en los Sauces le sacaron las truchas y la caña a un pescador. La caña tiene nombre. Hay que vencer a los del vado y revisar su campamento, al este, junto al fuego apagado.',
       tiene:'Los arqueros del vado tenían la caña: la Flaca. Y un papel con buena letra. Falta devolvérsela.',
       tiene0:'Entre las cosas de los bandidos del vado había una caña con nombre. Y un papel con buena letra.',
       hecho:'La Flaca volvió con su dueño. Pagó con diez coronas. Ahora pesca en el vado.',
@@ -36203,7 +36246,20 @@ return {leer,nLeidas,diario,INSC,SEC};
    EL CAPÍTULO (misma trama, batallas, decisiones y resultados que v1;
    el texto y la puesta en escena salen de LINES.scenes)
    ============================================================ */
-function seal(id){ if(G.sealed.includes(id)) return; G.sealed.push(id); sfx('seal'); toast('Estrella sellada · '+nameOf(id)+' ('+G.sealed.length+'/120)',2600); }
+function seal(id){ if(G.sealed.includes(id)) return; G.sealed.push(id); sfx('seal'); if(AUTO) return; try{ sealCard(id,G.sealed.length); }catch(e){ toast('Estrella sellada · '+nameOf(id)+' ('+G.sealed.length+'/120)',2600); } }
+/* v56 · cartel de estrella sellada (Brian: «no se entiende si son reclutas permanentes; debería ser más show»): una estrella que estalla,
+   el retrato, el nombre y «se suma para siempre a la compañía». Si se sellan varias seguidas, salen en fila. No frena la escena. */
+let SEALQ=Promise.resolve();
+function sealCard(id,n){ const first=!(G.flags&&G.flags.sealExplain); if(G.flags) G.flags.sealExplain=1;
+  SEALQ=SEALQ.then(()=>new Promise(res=>{ const box=document.createElement('div'); box.className='seal-card'; box.setAttribute('role','status');
+    const star=document.createElement('div'); star.className='sc-star'; for(let i=0;i<12;i++){ const r=document.createElement('i'); r.style.setProperty('--a',(i*30)+'deg'); star.appendChild(r); } box.appendChild(star);
+    const port=document.createElement('div'); port.className='sc-port'; try{ port.appendChild(headCanvas(id,72,64)); }catch(e){} box.appendChild(port);
+    const tx=document.createElement('div'); tx.className='sc-tx';
+    const t1=document.createElement('small'); t1.textContent='★ Estrella sellada · '+n+' de 120'; const t2=document.createElement('b'); t2.textContent=nameOf(id);
+    const t3=document.createElement('span'); t3.textContent='Se suma para siempre a la Compañía del Cuervo Gris'; tx.appendChild(t1); tx.appendChild(t2); tx.appendChild(t3);
+    if(first){ const t4=document.createElement('em'); t4.textContent='Cada estrella es un recluta permanente. Las 120 están en el Libro de Lacre.'; tx.appendChild(t4); }
+    box.appendChild(tx); UI.stage.appendChild(box); try{ sfx('crit'); }catch(e){}
+    const ms=first?4200:2800; setTimeout(()=>{ box.classList.add('out'); setTimeout(()=>{ box.remove(); res(); },350); },ms); })); }
 function stageCtx(st,hooks){ return {get:st.get,hooks:hooks||{}}; }
 async function stageIn(zone,name,ms,opt){ hideDialog(); const st=mkStage(zone,name,opt); warmArt(ROOMSTAGE[zone]?null:zone,st.list.map(a=>a.spr)); setScene(st); await fadeTo(0,ms||600); return st; }
 function drawGlyphs(c){ // inscripción que brilla en la pared del Serpentario
@@ -36451,7 +36507,7 @@ const STEPS={
     stopMusic(); ENV.flags.valdris=true; const st2=await stageIn('puente','emboscada_post',400); // plano pintado: la caída de Bertram y Valdris en la cornisa
     PTIRO.dress(st2); await PTIRO.tiro(st2); // puesta del disparo (js/puente_tiro.js; en AUTO no hace nada)
     await playScene('emboscada_post',stageCtx(st2,{
-      silencio:async()=>{ stopMusic(); }, valdrisVisible:async()=>{ ENV.flags.valdris=true; }, derrumbe:async()=>{ await PTIRO.derrumbe(st2); },
+      silencio:async()=>{ stopMusic(); }, valdrisVisible:async()=>{ ENV.flags.valdris=true; }, derrumbe:async()=>{ await PTIRO.derrumbe(st2); }, linaDuelo:async()=>{ try{ playMusic('lluvia_murallas'); }catch(e){} },
       partyChange:async()=>{ memberLeaves('bertram'); memberLeaves('lina'); } }));
     (EQUIP.events.emboscada_fin||[]).forEach(it=>{ gearAdd(it); toast(MENUTXT.ui.sources.evento+': '+MENUTXT.equip[it].name,2600); });
     WORLD.finish('emboscada'); await fadeTo(1,700);
@@ -36681,7 +36737,7 @@ window.__LDC={get G(){return G},
       const raw=!nm||nm===id&&/[_]|^[a-z]/.test(nm)||/^(npc|zn|merc)_/.test(nm); out.push({id,name:nm,raw,port,src:[...srcs].slice(0,3)}); });
     return {total:out.length,raw:out.filter(o=>o.raw),spr:out.filter(o=>o.port==='spr'),npcNull,all:out,rawSpk:RAWSPK.slice()}; }, get rawSpk(){ return RAWSPK.slice(); },
   cutTest:(kind,ids,title)=>{ if(kind==='uni') cutInUni(ids,title||'Asedio',{}); else if(kind==='imp') impCutIn(ids[0],title||'Ímpetu','Ímpetu · Nivel 1'); else cutInNB(ids,title||'Definitiva','Definitiva'); }, // capturas de los cut-ins (docs/retratos-menu.md)
-  fxDemo:(key,uid,tids)=>{ const B=CUR.B; if(!B) return; const f=id=>B.units.find(u=>u.id===id||u.key===id); const u=f(uid); const ts=(tids||[]).map(f).filter(Boolean); prepUnits(B); u.away=true; const run=playSeq(FX.get(key),{user:u,targets:ts,enemies:B.units.filter(v=>v.side!==u.side&&alive(v)),party:B.units.filter(v=>v.side===u.side&&alive(v)),setAnim:(v,a)=>{ if(a!=='walk'&&a!=='idle') setAct(v,a); else v.act=null; },sfx:n=>sfx(n)}); RUNS.add(run); run.done.then(()=>{ RUNS.delete(run); u.away=false; }); }, get blog(){ return CUR.blog||[]; }, get endG(){ return CUR.endG; }, get cap1(){ return CUR.cap1||null; }, get arc(){ return typeof ARC!=='undefined'?ARC.dbg:null; }, get T_(){ return {stats,CHAR,EQUIP}; },
+  fxDemo:(key,uid,tids,pid)=>{ const B=CUR.B; if(!B) return; const f=id=>B.units.find(u=>u.id===id||u.key===id); const u=f(uid); const ts=(tids||[]).map(f).filter(Boolean); prepUnits(B); u.away=true; const pt=pid?f(pid):null; if(pt) pt.away=true; const run=playSeq(FX.get(key),{user:u,partner:pt,targets:ts,enemies:B.units.filter(v=>v.side!==u.side&&alive(v)),party:B.units.filter(v=>v.side===u.side&&alive(v)),setAnim:(v,a)=>{ if(a!=='walk'&&a!=='idle') setAct(v,a); else v.act=null; },sfx:n=>sfx(n)}); RUNS.add(run); run.done.then(()=>{ RUNS.delete(run); u.away=false; if(pt) pt.away=false; }); }, get blog(){ return CUR.blog||[]; }, get endG(){ return CUR.endG; }, get cap1(){ return CUR.cap1||null; }, get arc(){ return typeof ARC!=='undefined'?ARC.dbg:null; }, get T_(){ return {stats,CHAR,EQUIP}; },
   get slow(){ return SLOWFX; }, get tutLog(){ return CUR.tutLog||[]; }, perf(reset){ const r={frames:PERF.n,avg:PERF.n?PERF.sum/PERF.n:0,max:PERF.max}; if(reset){ PERF.n=0; PERF.sum=0; PERF.max=0; } return r; }, warmed:()=>WARMED.size};
 if(window.claude && window.claude.hot && window.claude.hot.snapshot){ try{ window.claude.hot.snapshot(()=>({cp:G&&G.cp})); }catch(e){} }
 if(window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});

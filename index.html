@@ -899,6 +899,28 @@ body:not(.wide) .pz-body.t-objetos .iv-top{order:-2}
 .vict2 .vc-ar{color:#5fe07a;font-size:10px;margin-left:3px;opacity:0;min-width:22px}
 .vict2 .vc-st.on b{color:#9ff0b0}.vict2 .vc-st.on .vc-ar{opacity:1;animation:upTag .35s ease-out both}
 .vict2 .vict-go{justify-self:end;display:block;margin:10px 0 0 auto}
+/* v56 · victoria compacta (Brian: en el celular las tarjetas se salían del marco y había que scrollear mucho para continuar):
+   con escenario chico, una fila por personaje (retrato chico, nivel, barras y solo las estadísticas que suben) y «Continuar» siempre visible */
+.vict2.cmp{display:flex;flex-direction:column;width:min(97%,860px);max-height:97%;overflow:hidden;padding:7px 9px 8px}
+.vict2.cmp .vict-head{flex-shrink:0;padding-bottom:5px;gap:6px}.vict2.cmp .vict-title{font-size:19px}
+.vict2.cmp .vict-chip{padding:1px 8px}.vict2.cmp .vict-chip b{font-size:14px}
+.vict2.cmp .vict-loot{flex-shrink:0;padding:4px 0 0}.vict2.cmp .vict-lab{display:none}.vict2.cmp .vict-loot span{font-size:12px;padding:1px 6px}
+.vict2.cmp .vict-cards{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:4px;margin-top:6px;overflow:auto;min-height:0;flex:1 1 auto;padding:2px}
+.vict2.cmp .vict-card{display:grid;grid-template-columns:34px 1fr;column-gap:7px;align-items:center;padding:4px 6px}
+.vict2.cmp .vc-body{display:contents}.vict2.cmp .vc-port{grid-column:1;grid-row:1/3;width:34px;height:34px}.vict2.cmp .vc-port canvas{width:32px!important;height:32px!important}
+.vict2.cmp .vc-top{grid-column:2;border:0;padding:0;margin:0;align-items:center}.vict2.cmp .vc-name{font-size:13px}.vict2.cmp .vc-lv small{font-size:10px}.vict2.cmp .vc-lv b{font-size:14px}
+.vict2.cmp .vc-uptag{position:static;margin-left:2px;font-size:10px;padding:0 5px;animation:none}
+.vict2.cmp .vc-bars{grid-column:2;gap:1px}.vict2.cmp .vc-bar{grid-template-columns:22px 1fr auto;font-size:10px}.vict2.cmp .vc-bar.pv{display:none}
+.vict2.cmp .vc-stats{display:flex;flex-wrap:wrap;gap:0 7px;margin:0}.vict2.cmp .vc-st{display:inline-flex;gap:2px;align-items:baseline;font-size:11px}.vict2.cmp .vc-st:not(.plus){display:none}
+.vict2.cmp .vc-ar{min-width:0;margin-left:1px}
+.vict2.cmp .vict-cards{align-items:start;align-content:start}
+/* escenario muy bajo (celular vertical): sin estadísticas, solo nombre, nivel y experiencia; caben las 6 tarjetas */
+.vict2.cmp2 .vc-stats{display:none}.vict2.cmp2 .vict-head{padding-bottom:3px}.vict2.cmp2 .vict-title{font-size:16px;letter-spacing:.08em}
+.vict2.cmp2 .vict-chip b{font-size:13px}.vict2.cmp2 .vict-chip small{font-size:10px}.vict2.cmp2 .vict-loot span{font-size:11px}
+.vict2.cmp2 .vict-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin-top:4px}@media (min-width:600px){.vict2.cmp2 .vict-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}.vict2.cmp2 .vict-card{padding:3px 5px;grid-template-columns:28px 1fr;column-gap:5px}
+.vict2.cmp2 .vc-port{width:28px;height:28px}.vict2.cmp2 .vc-port canvas{width:26px!important;height:26px!important}.vict2.cmp2 .vc-name{font-size:12px}
+.vict2.cmp .vict-go{flex-shrink:0;margin:5px 0 0 auto;font-size:14px;min-height:30px!important;height:30px;padding:0 14px}
+.vict2 .vc-st{min-width:0}.vict2 .vc-stats{overflow:hidden}
 .loot-card{position:absolute;left:50%;bottom:calc(var(--dlg-h,30%) + 14px);transform:translate(-50%,10px) scale(.92);min-width:210px;max-width:80%;padding:8px 12px 9px;border:2px solid var(--au);border-radius:7px;
   background:radial-gradient(120% 100% at 50% 0%,rgba(60,42,22,.97),rgba(16,10,6,.97));box-shadow:0 0 0 1px #000,0 10px 26px rgba(0,0,0,.55);opacity:0;transition:opacity .2s,transform .28s cubic-bezier(.2,1.5,.4,1);pointer-events:none;z-index:61}
 body:not(.wide) .loot-card{bottom:auto;top:30%}
@@ -1010,6 +1032,22 @@ body.land.battle #menuBox.cmdx .cmi{width:26px;height:26px}body.land.battle #men
 @keyframes u2Sh{from{background-position:120% 0}to{background-position:-100% 0}}
 #cutin.uni2.u2-out{animation:u2Out .22s ease-in forwards}
 @keyframes u2Out{to{opacity:0}}
+/* v56 · cartel de estrella sellada */
+.seal-card{position:absolute;left:50%;top:13%;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:12px;min-width:min(86%,420px);max-width:92%;padding:10px 16px 10px 12px;border:2px solid var(--au-hi);border-radius:8px;background:linear-gradient(180deg,rgba(52,36,14,.97),rgba(20,13,6,.97));box-shadow:0 0 0 1px #000,0 0 26px rgba(255,210,120,.55);font-family:var(--f-ui);color:#f1e6cf;pointer-events:none;animation:scIn .55s cubic-bezier(.2,1.5,.4,1) both;overflow:visible}
+.seal-card.out{animation:scOut .35s ease-in both}
+@keyframes scIn{0%{opacity:0;transform:translateX(-50%) scale(.6)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes scOut{to{opacity:0;transform:translateX(-50%) translateY(-12px)}}
+.seal-card .sc-star{position:absolute;left:44px;top:50%;width:0;height:0}
+.seal-card .sc-star i{position:absolute;left:-2px;top:-2px;width:4px;height:60px;transform-origin:2px 2px;transform:rotate(var(--a)) translateY(8px) scaleY(.2);background:linear-gradient(180deg,#fff6d0,rgba(255,200,90,0));border-radius:2px;opacity:0;animation:scRay .9s .1s ease-out both}
+@keyframes scRay{0%{opacity:1;transform:rotate(var(--a)) translateY(8px) scaleY(.2)}100%{opacity:0;transform:rotate(var(--a)) translateY(30px) scaleY(1)}}
+.seal-card .sc-port{position:relative;flex:0 0 auto;width:64px;height:64px;border:2px solid var(--au-hi);border-radius:50%;overflow:hidden;background:#120c08;box-shadow:0 0 14px rgba(255,220,140,.7);animation:scPort 1.2s ease-out}
+.seal-card .sc-port canvas{width:64px!important;height:64px!important}
+@keyframes scPort{0%{box-shadow:0 0 0 rgba(255,240,180,1)}40%{box-shadow:0 0 34px rgba(255,240,180,1)}100%{box-shadow:0 0 14px rgba(255,220,140,.7)}}
+.seal-card .sc-tx{display:grid;gap:1px;min-width:0}
+.seal-card small{color:var(--au-hi);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.seal-card b{font-family:"Marcellus SC",Georgia,serif;font-size:24px;color:#fff;letter-spacing:.04em;text-shadow:0 2px 0 #000,0 0 12px rgba(255,220,140,.5)}
+.seal-card span{font-size:13px;color:#e8dcc0}.seal-card em{font-style:normal;font-size:12px;color:#c8b48a;margin-top:3px;border-top:1px solid rgba(201,163,90,.35);padding-top:3px}
+@media (max-width:560px){.seal-card{gap:8px;padding:7px 10px}.seal-card .sc-port{width:46px;height:46px}.seal-card .sc-port canvas{width:46px!important;height:46px!important}.seal-card b{font-size:18px}.seal-card span{font-size:11px}.seal-card small,.seal-card em{font-size:10px}.seal-card .sc-star{left:32px}}
 </style>
 </head>
 <body>
