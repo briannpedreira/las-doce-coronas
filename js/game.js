@@ -22439,6 +22439,8 @@ async function execPlayer(B,u,a){
     if(tc.special&&typeof ARC_SPEC!=='undefined'&&ARC_SPEC[tc.special]) return (await ARC_SPEC[tc.special](B,u,a,tc,'tech'))||'normal'; // Arco I: cura, hurto, en área…
     const jobs=[]; const hits=tc.hits||1;
     for(let h=0;h<hits;h++) jobs.push(J('main',async()=>{ if(!alive(a.target)) return; await applyDamage(B,u,a.target,{poder:tc.poder,kind:tc.kind,elem:tc.elem,ranged:tc.ranged,pierce:tc.pierce,tech:true}); }));
+    /* v58: los efectos que las técnicas prometen en su texto (retrasa, marca, quita mejoras) también se aplican en las técnicas, no solo en el Ímpetu */
+    if(tc.knock||tc.strip||tc.mark) jobs.push(J('post',async()=>{ const t=a.target; if(!alive(t)) return; if(tc.knock) t.ct-=tc.knock; if(tc.strip){ ['formacion','furia','humo','valor'].forEach(k=>delete t.st[k]); } if(tc.mark){ t.st.marca=3; addFloat(B,{x:t.x,y:t.y+12},'Marca','#d96bb0'); } }));
     let pierceU=null;
     if(tc.special==='pierceRow'){ pierceU=B.units.find(v=>v.side==='e'&&alive(v)&&v!==a.target&&v.row!==a.target.row)||null;
       jobs.push(J('pierce',async()=>{ const other=B.units.find(v=>v.side==='e'&&alive(v)&&v!==a.target&&v.row!==a.target.row); if(other) await applyDamage(B,u,other,{poder:tc.poder,tech:true,ranged:true}); })); }
@@ -34621,9 +34623,12 @@ const join=(id,n)=>{ if(inParty(id)){ if((G.away||{})[id]) ARC.back(id); return;
 const BZ=()=>window.__LDC_BASZ||null;
 
 /* ---------- el Bastión en el Cap. 10: reclutas nuevos en el Libro de Lacre, ventanas de expediciones y visitas ---------- */
+/* v58: BASD se define después de los capítulos del Arco III (orden.json): esto corre al terminar de cargar, como etapa */
+try{ LDC_GAME.stages.push(()=>{
 try{ Object.assign(BASD.libro,{xarius:['c10_arena'],ssera:['c10_foso'],escoba:['c10_fin']}); }catch(e){}
 try{ Object.values(BASD).forEach(v=>{ if(Array.isArray(v)) v.forEach(x=>{ if(x&&Array.isArray(x.cap)&&x.cap[1]===9) x.cap=[x.cap[0],10]; }); }); }catch(e){}
 try{ for(const k in BASD) if(BASD[k]&&typeof BASD[k]==='object'&&!Array.isArray(BASD[k])&&BASD[k].gualterio==='Guerrero') Object.assign(BASD[k],{xarius:'Gladiador',ssera:'Bestia',escoba:'Autómata'}); }catch(e){}
+}); }catch(e){}
 ['c10_consejo','c10_carta','c10_ruta'].forEach(id=>{ try{ ARC.step(id,'pre',()=>{ const z=BZ(); return z?z.visitar(id):null; }); }catch(e){} });
 ['c10_arena','c10_torre'].forEach(id=>{ try{ ARC.step(id,'pre',()=>{ const z=BZ(); return z?z.campana():null; }); }catch(e){} });
 
@@ -34634,7 +34639,7 @@ async function dueloFoso(){ const opts=['nach','ilian','maela'].filter(id=>(G.pa
   if(r&&r.win) ARC.set('c10_ssera_gana'); ARC.log('duelo:ssera:'+(r&&r.win?'gana':'pierde')); playMusic(musUbic('escena','c10_foso','arena')); }
 
 ARC.cap(10,{
-  order:['c10_titulo','c10_consejo','c10_puerto','c10_foso','c10_arena','c10_brillo','c10_carta','c10_torre','c10_leomar','c10_lenk','c10_valdris','c10_interrogatorio','c10_ruta','c10_fin','c10_avance'],
+  order:['c10_titulo','c10_consejo','c10_puerto','c10_foso','c10_arena','c10_brillo','c10_carta','c10_torre','c10_leomar','c10_lenk','c10_valdris','c10_interrogatorio','c10_ruta','c10_fin'],
   names:{c10_titulo:'Capítulo 10',c10_consejo:'La Égida tibia',c10_puerto:'Puerto Lirio',c10_foso:'El foso',c10_arena:'La arena',c10_brillo:'La prueba del brillo',
     c10_carta:'Una carta sin sello',c10_torre:'La Torre del Rey',c10_leomar:'El rey enfermo',c10_lenk:'El que pregunta la hora',c10_valdris:'El puente de Corvaine',
     c10_interrogatorio:'La celda del claustro',c10_ruta:'Tres caminos',c10_fin:'La marcha de la Rosa',c10_avance:'Continuará'},
@@ -34673,7 +34678,9 @@ ARC.cap(10,{
     async c10_ruta(){ if(inParty('casimir')) ARC.set('c10_con_casimir'); solo('c10_ruta',['casimir']);
       const ruta=(k,t)=>async()=>{ G.flags.ruta=k; ARC.set('ruta_'+k); tst(t); ARC.log('ruta:'+k); };
       await painted('ruinas','c10_ruta',{corona:ruta('corona','corona'),liga:ruta('liga','liga'),lacre:ruta('lacre','lacre')},{music:'jueces'});
-      if(!G.flags.ruta){ G.flags.ruta='corona'; ARC.set('ruta_corona'); } try{ SAVES.auto('capitulo'); }catch(e){} },
+      if(!G.flags.ruta){ G.flags.ruta='corona'; ARC.set('ruta_corona'); }
+      { const m=AUTO&&/[#&]ruta=(corona|liga|lacre)/.exec(location.hash||''); if(m){ ['corona','liga','lacre'].forEach(k=>ARC.set('ruta_'+k,0)); G.flags.ruta=m[1]; ARC.set('ruta_'+m[1]); ARC.log('ruta:prueba:'+m[1]); } } /* v58: prueba de las otras rutas (#prueba&ruta=liga) */
+      try{ SAVES.auto('capitulo'); }catch(e){} },
     async c10_fin(){ const n=lvlCore(); if(inParty('kett')) ARC.set('c10_con_kett'); solo('c10_fin',['kett']);
       await painted('ruinas','c10_fin',{joinEscoba:async()=>join('escoba',n), finCap:async()=>{ ARC.set('cap10_ok'); await ARC.capEnd(10); }},{music:'vispera',over:noche(0.3)}); },
     async c10_avance(){ // v55: fin de lo jugable en esta versión; el autoguardado queda y la próxima versión sigue con el Capítulo 11
@@ -34683,6 +34690,727 @@ ARC.cap(10,{
         c.fillStyle='#e0b860'; c.font='700 '+FSZ(13)+'px "Alegreya Sans SC", system-ui, sans-serif'; c.fillText('EL CAPÍTULO 11 SIGUE EN LA PRÓXIMA VERSIÓN',W/2,146); c.fillStyle='#d9dfec'; c.font='14px Alegreya, Georgia, serif'; c.fillText('Tu partida quedó guardada acá.',W/2,172); }});
       await fadeTo(0,600); await choose([{label:'Volver al título',value:1,cls:'primary',icon:'back'}],'Fin del Capítulo 10'); try{ location.reload(); }catch(e){} await new Promise(()=>{}); }
   }});
+})();
+/* ==================== MÓDULO arco3/cap11_motor.js ==================== */
+/* ============================================================
+   ARCO III · CAPÍTULO 11 · «Asalto en Tres Frentes» — fichas, enemigos, música y arte (v58, Atenea y Hefesto).
+   Reclutas (16; decisiones del 04/12, Brian: «ok con todas tus preferencias»):
+   · Exclusivos de ruta (2 por ruta): Corona → Ser Aurel Vanthe (n.º 41) y Corisande Aldaine (42); Liga → Brakh Colmillo-Viejo (43)
+     y la Maestra Grunna Pico-Hondo (45); Lacre Roto → el Teniente Hesk Ardo (44) y Cósimo Ferrante (46).
+   · Para todos: Brunel Oska (49, se rinde en la Gran Puerta), la Capitana Nell Borrasca (52), Nima Cascabel (54, hermana de Zarpa),
+     Brena Pezuña-Clara (56, pastora del clan de Hoskel), Maese Torvo Espuma-Negra (58, prestigio), Rina Chispa (60, solo le habla a un
+     Ingeniero), Fenna Cáliz (61, por un grimorio), «Marta Dulce» / Sylka Ceniza-Roja (62, temporal: se va con los planos y vuelve en el
+     asedio), la Infanta Coral de Maresol (37, Astrálida de Cáncer) y Valdris (38, si se acepta su deserción; perdible si se lo ejecuta).
+   · Shinken (50), Mhurren (57) y Eskar (39) pasan al Arco IV: todavía no tienen hoja de sprite.
+   Varek Mor, «el Mastín de la Rosa»: jefe del primer Asalto en Tres Frentes (Etapa 6 A2). Habilidades aprobadas el 20/11: Siembra de Brasas
+   (fuego en área), Grito de la Rosa (+ATQ a los suyos) y, con poca vida, pelea peor (le pesa que el padre no lo mire).
+   Calibración (Atenea): el grupo llega al Cap. 11 en nivel 24–26; comunes = escala del Cap. 10 con +4 %. Varek: 19.800 PV repartidos
+   entre tres grupos (≈ 6.600 por frente, como un jefe de un grupo en el Cap. 10), con cura del 4 % al cambiar de frente.
+   ============================================================ */
+const ARC11_REC={
+  aurel:   {name:'Aurel',    row:'front', elem:'luz',   base:{pv:390,pm:18,atk:34,mag:8, def:24,res:14,vel:16,pre:94,eva:4, cri:8 }, gr:{pv:46,pm:1.8,atk:3.7,mag:0.7,def:2.7,res:1.7,vel:1.0}, tech:['carga_lanzas'],   link:['elowen','ewald']},
+  corisande:{name:'Corisande',row:'back', elem:'sombra',base:{pv:260,pm:34,atk:10,mag:37,def:12,res:24,vel:20,pre:96,eva:8, cri:8 }, gr:{pv:30,pm:3.2,atk:0.8,mag:4.0,def:1.4,res:2.6,vel:1.2}, tech:['jaque_sombra'],   link:['casimir','severo']},
+  brakh:   {name:'Brakh',    row:'front', elem:'tierra',base:{pv:360,pm:16,atk:36,mag:6, def:18,res:12,vel:22,pre:94,eva:8, cri:14}, gr:{pv:44,pm:1.5,atk:3.9,mag:0.5,def:2.2,res:1.5,vel:1.3}, tech:['aullido_clan'],   link:['hoskel','zarpa']},
+  grunna:  {name:'Grunna',   row:'front', elem:'tierra',base:{pv:400,pm:16,atk:35,mag:6, def:26,res:14,vel:12,pre:92,eva:2, cri:10}, gr:{pv:48,pm:1.5,atk:3.8,mag:0.5,def:2.9,res:1.7,vel:0.7}, tech:['rompemuros'],     link:['dov','bram']},
+  hesk:    {name:'Hesk',     row:'front', elem:'rayo',  base:{pv:370,pm:16,atk:36,mag:6, def:24,res:10,vel:16,pre:96,eva:4, cri:10}, gr:{pv:45,pm:1.5,atk:3.9,mag:0.5,def:2.7,res:1.3,vel:1.0}, tech:['sobrecarga_eter'], link:['darra','brunel']},
+  cosimo:  {name:'Cósimo',   row:'back',  elem:'fuego', base:{pv:280,pm:20,atk:35,mag:10,def:14,res:16,vel:24,pre:100,eva:10,cri:16}, gr:{pv:33,pm:1.9,atk:3.8,mag:0.9,def:1.6,res:1.8,vel:1.4}, tech:['tiro_consular'], link:['casimir','ysa'], ranged:true},
+  brunel:  {name:'Brunel',   row:'front', elem:'rayo',  base:{pv:380,pm:18,atk:33,mag:8, def:26,res:12,vel:14,pre:92,eva:2, cri:6 }, gr:{pv:46,pm:1.7,atk:3.6,mag:0.7,def:2.9,res:1.5,vel:0.8}, tech:['piston_bronce'],  link:['dov','kett']},
+  nell:    {name:'Nell',     row:'front', elem:'agua',  base:{pv:330,pm:18,atk:35,mag:8, def:16,res:14,vel:24,pre:96,eva:10,cri:16}, gr:{pv:40,pm:1.7,atk:3.8,mag:0.7,def:2.0,res:1.6,vel:1.4}, tech:['abordaje'],       link:['agnes','lamar']},
+  nima:    {name:'Nima',     row:'back',  elem:'viento',base:{pv:270,pm:30,atk:16,mag:30,def:12,res:22,vel:26,pre:96,eva:12,cri:8 }, gr:{pv:31,pm:2.9,atk:1.4,mag:3.3,def:1.3,res:2.4,vel:1.5}, tech:['danza_cascabel'], link:['zarpa','ysa']},
+  brena:   {name:'Brena',    row:'back',  elem:'naturaleza',base:{pv:290,pm:30,atk:14,mag:31,def:14,res:24,vel:18,pre:94,eva:8,cri:6}, gr:{pv:34,pm:2.9,atk:1.2,mag:3.4,def:1.5,res:2.6,vel:1.1}, tech:['pradera'],     link:['hoskel','yenna']},
+  torvo:   {name:'Torvo',    row:'back',  elem:'fuego', base:{pv:340,pm:20,atk:33,mag:10,def:20,res:14,vel:14,pre:98,eva:4, cri:12}, gr:{pv:41,pm:1.9,atk:3.6,mag:0.9,def:2.3,res:1.6,vel:0.8}, tech:['barril_espuma'], link:['odo','agnes'], ranged:true},
+  rina:    {name:'Rina',     row:'back',  elem:'rayo',  base:{pv:280,pm:20,atk:35,mag:8, def:14,res:14,vel:24,pre:100,eva:10,cri:18}, gr:{pv:33,pm:1.9,atk:3.8,mag:0.7,def:1.6,res:1.6,vel:1.4}, tech:['chispa_rina'],  link:['dov','teo'], ranged:true},
+  fenna:   {name:'Fenna',    row:'back',  elem:'fuego', base:{pv:250,pm:36,atk:8, mag:38,def:10,res:24,vel:20,pre:96,eva:6, cri:8 }, gr:{pv:29,pm:3.4,atk:0.6,mag:4.1,def:1.2,res:2.6,vel:1.2}, tech:['caliz_fuego'],    link:['tilo','ismena']},
+  sylka:   {name:'Sylka',    row:'front', elem:'sombra',base:{pv:300,pm:20,atk:34,mag:14,def:14,res:16,vel:28,pre:98,eva:16,cri:18}, gr:{pv:36,pm:1.9,atk:3.7,mag:1.2,def:1.6,res:1.8,vel:1.6}, tech:['cola_humo'],      link:['zarpa','garmo']},
+  coral:   {name:'Coral',    row:'back',  elem:'agua',  base:{pv:280,pm:36,atk:10,mag:34,def:12,res:26,vel:18,pre:96,eva:8, cri:6 }, gr:{pv:33,pm:3.4,atk:0.8,mag:3.7,def:1.4,res:2.8,vel:1.1}, tech:['marea_clara'],    link:['hedda','xarius']},
+  valdris: {name:'Valdris',  row:'front', elem:'sombra',base:{pv:410,pm:20,atk:37,mag:10,def:24,res:16,vel:18,pre:96,eva:6, cri:14}, gr:{pv:49,pm:1.9,atk:4.0,mag:0.9,def:2.7,res:1.8,vel:1.1}, tech:['tajo_ocaso'],     link:['nach','oswin']}
+};
+const ARC11_START={
+  aurel:[['lanza_vanthe','Lanza de los Vanthe','lanza',{atk:18},'Asta de fresno, moharra con el escudo del rey Leomar. La guardó envuelta en una manta tres años.'],['arnes_vanthe','Arnés de caballería','pesada',{def:13,res:5},'Placas grises con una rosa raspada. La raspó él.']],
+  corisande:[['foco_aldaine','Foco de ónix','foco',{mag:17},'Una piedra negra que mira de vuelta. En la corte la llamaban «el consejero callado».'],['vestido_corte','Vestido de corte gris','tunica',{def:5,res:9},'Gris, sin una arruga. Lleva cosido un bolsillo para cartas que no existen.']],
+  brakh:[['colmillos_clan','Colmillos del clan','punos',{atk:18},'Dos colmillos de lobo viejo atados con tiento. Uno es suyo.'],['pieles_clan','Pieles del clan','media',{def:9,res:4},'Pieles de Hirka con las pinturas de los once clanes. Faltan dos, y él sabe por qué.']],
+  grunna:[['pico_hondo','Martillo Pico-Hondo','martillo',{atk:18},'Mitad martillo, mitad pico. Abrió tres murallas y cerró una.'],['coraza_asedio','Coraza de asedio','pesada',{def:14,res:5},'Hierro de Durmhold con las marcas de cada muralla que tiró.']],
+  hesk:[['canon_hesk','Espada-cañón de Halvar','fusil',{atk:18},'Hoja y cañón en una sola pieza. El número de serie está limado.'],['exo_hesk','Exoarmadura de teniente','pesada',{def:13,res:4},'Remaches mate, vapor azul en la espalda. No se la puede sacar: es parte de él.']],
+  cosimo:[['pistolas_consul','Pistolas consulares','fusil',{atk:18},'Un par con incrustaciones de nácar. Dispara mejor de lo que miente, y miente muy bien.'],['casaca_consul','Casaca de cónsul','ligera',{def:6,res:5,eva:2},'Terciopelo verde de Lisandra. Tiene once bolsillos y en cada uno, un favor.']],
+  brunel:[['llave_piston','Llave de pistón','martillo',{atk:16,def:2},'Una llave para ajustar constructos. Para ajustar soldados también sirve.'],['traje_piloto','Traje de piloto','pesada',{def:13,res:5},'Cuero, bronce y un casco con un vidrio que ya no cierra.']],
+  nell:[['sable_borrasca','Sable de la Borrasca','espada',{atk:18},'Curvo, con la guarda gastada de tanto cerrar tratos.'],['abrigo_capitana','Abrigo de capitana','ligera',{def:6,res:5,eva:3},'Azul de Brava, con botones de plata de once barcos distintos.']],
+  nima:[['laud_cascabel','Laúd de cascabeles','laud',{mag:15,atk:4},'Lleva cascabeles en el clavijero. Suena aunque no lo toquen.'],['velos_danza','Velos de danza','tunica',{def:4,res:8,eva:4},'Sedas del Imperio que ella eligió quemar en el borde.']],
+  brena:[['cayado_pastora','Cayado de pastora','baston',{mag:16,atk:4},'Madera de pradera con una campanita de cuero en la punta.'],['manta_pradera','Manta de pradera','ligera',{def:5,res:7},'Lana cruda, bordada con los ciervos del clan.']],
+  torvo:[['ballesta_barril','Ballesta del barril','ballesta',{atk:17},'Tira tapones de barril, y también virotes. Prefiere los tapones.'],['delantal_cuero','Delantal de cervecero','media',{def:9,res:4},'Cuero curtido con malta. Huele a pan y a pelea.']],
+  rina:[['fusil_chispa','Fusil Chispa','fusil',{atk:18},'Lo armó ella con piezas de seis fusiles. Ninguno de los seis funcionaba.'],['mandil_armera','Mandil de armera','ligera',{def:6,res:5,eva:2},'Quemaduras de pólvora en el borde y un bolsillo para cada herramienta.']],
+  fenna:[['caliz_fenna','Cáliz de Ostrel','foco',{mag:18},'Una copa de plata que arde por dentro. Se la llevó cuando la echaron.'],['toga_archivo','Toga de los archivos','tunica',{def:4,res:10},'La toga de la Biblioteca de Ostrel, con el sello arrancado.']],
+  sylka:[['dagas_zorra','Dagas de la zorra','daga',{atk:17},'Dos dagas cortas y finas. Una tiene grabado «Marta», la otra no.'],['capa_ceniza','Capa ceniza-roja','ligera',{def:5,res:6,eva:4},'Roja por dentro, gris por fuera. Se da vuelta según quién mira.']],
+  coral:[['baston_nacar','Bastón de nácar','baston',{mag:16,atk:3},'Coral blanco y nácar. Cuando se acerca al mar, suena.'],['vestido_marea','Vestido de marea','tunica',{def:5,res:10},'Azul de Maresol, con un caparazón de cangrejo bordado en hilo de plata.']],
+  valdris:[['espadon_ocaso','Espadón del Ocaso','espada',{atk:20},'Negro, ancho, sin un rasguño. Lo limpió cada noche durante diez años.'],['armadura_lacada','Armadura lacada','pesada',{def:14,res:6},'Laca negra sobre acero. En el yelmo, una rosa grabada que ahora tiene una raya encima.']]
+};
+const ARC11_TECH={
+  carga_lanzas:{name:'Carga de Lanzas',pm:5,desc:'Embestida de luz que atraviesa la guardia',target:'enemy',poder:134,elem:'luz',pierce:true},
+  jaque_sombra:{name:'Jaque de Sombra',pm:6,desc:'Sombra que marca al enemigo (+30 % de daño)',target:'enemy',poder:128,kind:'mag',elem:'sombra',mark:true},
+  aullido_clan:{name:'Aullido del Clan',pm:6,desc:'Da Valor al grupo (más Ímpetu, sin Miedo)',target:'party',special:'valor'},
+  rompemuros:{name:'Rompemuros',pm:6,desc:'Golpe que rompe la guardia y retrasa al enemigo',target:'enemy',poder:140,pierce:true,knock:200},
+  sobrecarga_eter:{name:'Sobrecarga de Éter',pm:6,desc:'Disparo de rayo a toda la línea enemiga',target:'all',poder:78,elem:'rayo',special:'area'},
+  tiro_consular:{name:'Tiro Consular',pm:5,desc:'Dos disparos de fuego al mismo blanco',target:'enemy',poder:72,elem:'fuego',hits:2,ranged:true},
+  piston_bronce:{name:'Pistón de Bronce',pm:5,desc:'Golpe de rayo que retrasa al enemigo',target:'enemy',poder:130,elem:'rayo',knock:160},
+  abordaje:{name:'Abordaje',pm:5,desc:'Tajo de agua que quita las mejoras del enemigo',target:'enemy',poder:130,elem:'agua',strip:true},
+  danza_cascabel:{name:'Danza del Cascabel',pm:7,desc:'Canción que adelanta el turno de todo el grupo',target:'party',special:'prisa'},
+  pradera:{name:'Pradera',pm:7,desc:'Cura a un aliado (40 % de su PV)',target:'ally',special:'cura',pct:0.4},
+  barril_espuma:{name:'Barril de Espuma',pm:6,desc:'Barril de fuego sobre toda la línea enemiga',target:'all',poder:76,elem:'fuego',special:'area'},
+  chispa_rina:{name:'Chispa',pm:5,desc:'Disparo de rayo que atraviesa la guardia',target:'enemy',poder:132,elem:'rayo',pierce:true,ranged:true},
+  caliz_fuego:{name:'Cáliz de Fuego',pm:7,desc:'Fuego sobre todos los enemigos',target:'all',poder:84,kind:'mag',elem:'fuego',special:'area'},
+  cola_humo:{name:'Cola de Humo',pm:5,desc:'Puñalada de sombra que retrasa al enemigo',target:'enemy',poder:126,elem:'sombra',knock:200},
+  marea_clara:{name:'Marea Clara',pm:8,desc:'Cura a un aliado (45 % de su PV)',target:'ally',special:'cura',pct:0.45},
+  tajo_ocaso:{name:'Tajo del Ocaso',pm:6,desc:'Tajo de sombra que atraviesa la guardia',target:'enemy',poder:142,elem:'sombra',pierce:true}
+};
+const ARC11_IMP={
+  aurel:[{name:'Juramento al Rey',desc:'Protección a todo el grupo (3 turnos)',target:'party',special:'proteccion'},null,{name:'Carga de Corvaine',desc:'Definitiva: lanza de luz sobre todos los enemigos',target:'all',poder:228,elem:'luz',def:true}],
+  corisande:[{name:'Consejo Callado',desc:'Retrasa el turno de todos los enemigos',target:'all',special:'quietud'},null,{name:'Jaque Mate',desc:'Definitiva: sombra enorme sobre un enemigo',target:'enemy',poder:320,kind:'mag',elem:'sombra',def:true}],
+  brakh:[{name:'Once Clanes',desc:'Furia al grupo (2 turnos)',target:'party',special:'forja'},null,{name:'Colmillo Viejo',desc:'Definitiva: mordida de tierra enorme',target:'enemy',poder:315,elem:'tierra',def:true}],
+  grunna:[{name:'Línea de Asedio',desc:'Protección a todo el grupo (3 turnos)',target:'party',special:'proteccion'},null,{name:'Abrir la Muralla',desc:'Definitiva: tierra sobre todos los enemigos',target:'all',poder:225,elem:'tierra',def:true}],
+  hesk:[{name:'Vapor Azul',desc:'Adelanta el turno de todo el grupo',target:'party',special:'prisa'},null,{name:'Cañón de Éter',desc:'Definitiva: rayo enorme sobre un enemigo',target:'enemy',poder:318,elem:'rayo',def:true}],
+  cosimo:[{name:'Favor Cobrado',desc:'Cura un poco a todo el grupo y quita estados',target:'party',special:'limpia'},null,{name:'Salva de Lisandra',desc:'Definitiva: fuego sobre todos los enemigos',target:'all',poder:222,elem:'fuego',def:true,ranged:true}],
+  brunel:[{name:'Blindaje',desc:'Protección a todo el grupo (3 turnos)',target:'party',special:'proteccion'},null,{name:'Constructo Rebelde',desc:'Definitiva: rayo sobre todos los enemigos',target:'all',poder:220,elem:'rayo',def:true}],
+  nell:[{name:'Viento a Favor',desc:'Adelanta el turno de todo el grupo',target:'party',special:'prisa'},null,{name:'Borrasca',desc:'Definitiva: agua sobre todos los enemigos',target:'all',poder:226,elem:'agua',def:true}],
+  nima:[{name:'Cascabel de Plata',desc:'Cura un poco a todo el grupo y quita estados',target:'party',special:'limpia'},null,{name:'Danza de Siete Velos',desc:'Definitiva: viento sobre todos los enemigos',target:'all',poder:215,kind:'mag',elem:'viento',def:true}],
+  brena:[{name:'Rebaño',desc:'Cura un poco a todo el grupo y quita estados',target:'party',special:'limpia'},null,{name:'Estampida',desc:'Definitiva: naturaleza sobre todos los enemigos',target:'all',poder:216,kind:'mag',elem:'naturaleza',def:true}],
+  torvo:[{name:'Ronda de la Casa',desc:'Furia al grupo (2 turnos)',target:'party',special:'forja'},null,{name:'Espuma Negra',desc:'Definitiva: fuego sobre todos los enemigos',target:'all',poder:220,elem:'fuego',def:true,ranged:true}],
+  rina:[{name:'Recarga',desc:'Adelanta el turno de todo el grupo',target:'party',special:'prisa'},null,{name:'Seis Fusiles',desc:'Definitiva: seis disparos de rayo a un enemigo',target:'enemy',poder:56,hits:6,elem:'rayo',def:true,ranged:true}],
+  fenna:[{name:'Índice Abierto',desc:'Retrasa el turno de todos los enemigos',target:'all',special:'quietud'},null,{name:'Cáliz Desbordado',desc:'Definitiva: fuego enorme sobre todos',target:'all',poder:236,kind:'mag',elem:'fuego',def:true}],
+  sylka:[{name:'Otro Nombre',desc:'Adelanta el turno de todo el grupo',target:'party',special:'prisa'},null,{name:'Zorra de Ceniza',desc:'Definitiva: cuatro puñaladas de sombra',target:'enemy',poder:82,hits:4,elem:'sombra',def:true}],
+  coral:[{name:'Caparazón',desc:'Protección a todo el grupo (3 turnos)',target:'party',special:'proteccion'},null,{name:'Llamado de Marenna',desc:'Definitiva: agua sobre todos los enemigos',target:'all',poder:222,kind:'mag',elem:'agua',def:true}],
+  valdris:[{name:'Paso al Frente',desc:'Furia al grupo (2 turnos)',target:'party',special:'forja'},null,{name:'Aguijón del Ocaso',desc:'Definitiva: sombra enorme sobre un enemigo',target:'enemy',poder:330,elem:'sombra',def:true}]
+};
+// para el equipo de tienda y las mejoras: el compañero con el mismo tipo de arma
+const ARC11_GRADE={aurel:'ansel',corisande:'tilo',brakh:'rocio',grunna:'holgar',hesk:'darra',cosimo:'darra',brunel:'bram',nell:'lina',nima:'ysa',brena:'erevan',torvo:'teo',rina:'darra',fenna:'ismena',sylka:'zarpa',coral:'hedda',valdris:'ewald'};
+// hojas de sprite (lote PixelLab del 23/11, ref-art-lote.js); Valdris ya tenía la suya
+const ARC11_ART={aurel:'n_41_comandante_de_caballeria_ruta_1',corisande:'n_42_consejera_de_la_potencia_aliada_rut',brakh:'n_43_jefe_de_clan_de_hirka_ruta_3',hesk:'n_44_oficial_de_halvar_ruta_4',
+  grunna:'n_45_maestro_de_asedio_ruta_5',cosimo:'n_46_consul_menor_de_lisandra_ruta_6',brunel:'n_49_piloto_de_constructos',nell:'n_52_la_corsaria_de_brava',nima:'n_54_hermana_de_zarpa',
+  brena:'n_56_pastora_del_clan_de_hoskel',torvo:'n_58_maestro_cervecero',rina:'n_60_armera_mestiza',fenna:'n_61_maga_expulsada_de_ostrel',sylka:'n_62_espia_zorra',marta:'n_62_espia_zorra',
+  coral:'n_37_infanta_coral_de_maresol',varek_jefe:'varek',constructo_halvar:'exo_infante_de_halvar',piloto:'n_49_piloto_de_constructos',aldren:'duque_aldren_mor_corvaine_humano',mensajero:'soldado'};
+const ARC11_ENEMY={
+  constructo_halvar:{name:'Constructo de Halvar',lvl:25,pv:1700,atk:72,def:40,res:16,vel:12,pre:90,eva:0,cri:6,weak:['rayo','agua'],exp:520,oro:30,spr:'exo_infante_de_halvar'},
+  // Varek: 19.800 PV para los tres frentes (el Asalto conserva la vida entre grupo y grupo)
+  varek_jefe:{name:'Varek Mor',lvl:27,pv:19800,atk:76,mag:40,def:38,res:30,vel:22,pre:96,eva:4,cri:12,weak:['agua','hielo'],exp:2400,oro:900,spr:'varek',boss:true}
+};
+const ARC11_AI={
+  constructo_halvar: async(B,e,cfg,X)=>{ await X.atk(LR()<0.35?'Martinete':'Puño de pistón',{poder:LR()<0.35?122:104}); },
+  // Varek: cada 3 turnos Siembra de Brasas (fuego a todos); Grito de la Rosa si tiene escolta; con poca vida pelea peor (lo aplica el Asalto)
+  varek_jefe: async(B,e,cfg,X)=>{ try{ bossBark(B,e); }catch(err){}
+    const fr=(B.asalto&&B.asalto.frente)||1;
+    if(!X.sealed&&e.turns%3===(fr===1?2:1)){ B.log='Varek: «¡Siembra de Brasas!»';
+      const P=B.units.filter(u=>u.side==='p'&&alive(u)); for(const t of P){ if(!alive(e)) break; try{ await applyDamage(B,e,t,{poder:fr>=3?90:86,kind:'mag',elem:'fuego'}); }catch(err){} } return; }
+    const esc=B.units.filter(u=>u.side==='e'&&u!==e&&alive(u));
+    if(esc.length&&!e._grito&&e.turns>=1){ e._grito=1; B.log='Varek: «¡Grito de la Rosa!»'; esc.forEach(u=>{ u.atk=Math.round(u.atk*1.15); addFloat(B,u,'ATQ ↑','#e08a8a'); }); try{ sfx('bark'); }catch(err){} return; }
+    await X.atk(LR()<0.4?'Hacha de brea':'Tajo de la Rosa',{poder:LR()<0.4?132:112}); }
+};
+/* ---------- música nueva (original) ---------- */
+try{ Object.assign(MUS,{
+  /* «El Mastín» (Re menor, 7/8 que empuja): metales graves, tambor de guerra y cuerdas en ostinato; para el Asalto (~26 s) */
+  varek:{step:0.2,len:112,parts:(()=>{
+    const Dm=[38,50,53,57],Bb=[34,46,50,53],C=[36,48,52,55],A=[33,45,49,52];
+    const prog=[Dm,Dm,Bb,C,Dm,Dm,Bb,A];
+    const ost=prog.flatMap((ch,i)=>[0,2,4,7,9,11].map((k,j)=>[i*14+k,ch[(j%3)+1]-12,2,0.42]));
+    const br=seq('62:6 r:1 65:4 r:3 | 64:4 62:3 61:7 | 58:6 r:1 62:4 r:3 | 60:4 64:3 67:7 | 62:6 r:1 65:4 r:3 | 69:4 67:3 65:7 | 70:6 69:4 67:4 | 69:14',0,0.6);
+    const lo=prog.map((ch,i)=>[i*14,ch[0]-12,14,0.5]);
+    const dr=hits('x.x.x..x.x..x.',8,14,{x:[36,0.5]});
+    const cy=prog.map((ch,i)=>[i*14,0,3,0.3]);
+    return [{inst:'strings',notes:ost},{inst:'brass',notes:br,pan:0.1},{inst:'bass',notes:lo},{inst:'drum',notes:dr},{inst:'cymbal',notes:cy,pan:-0.2}];
+  })()},
+  /* «Rosa sin espinas» (La menor, lento): violín solo sobre arpa y cuerdas; la caída de Varek y la deserción de Valdris (~31 s) */
+  despedida:{step:0.48,len:64,parts:(()=>{
+    const Am=[45,57,60,64],F=[41,53,57,60],C=[36,52,55,60],E=[40,52,56,59];
+    const prog=[Am,F,C,E,Am,F,E,Am];
+    const pad=prog.flatMap((ch,i)=>ch.slice(1).map(m=>[i*8,m,8,0.24])).concat(prog.map((ch,i)=>[i*8,ch[0]-12,8,0.34]));
+    const vn=seq('76:3 74:1 72:2 71:2 | 69:6 r:2 | 72:3 71:1 69:2 67:2 | 68:8 | 76:3 77:1 76:2 74:2 | 72:6 69:2 | 71:3 72:1 71:2 68:2 | 69:8',0,0.5);
+    return [{inst:'violin',notes:vn,pan:0.15},{inst:'harp',notes:arps(prog,[0,1,2,3,2,1,2,3],8,0,0.32,2),pan:-0.2},{inst:'strings',notes:pad}];
+  })()}
+}); MUS_BIBLIA.push(['varek','El Mastín','El Asalto en Tres Frentes'],['despedida','Rosa sin espinas','La caída de Varek']); }catch(e){ console.error('[cap11] música',e); }
+
+function arc11Art(){ try{ const A=window.LDC_ART||(window.LDC_ART={});
+    Object.keys(ARC11_ART).forEach(id=>{ const s=A['sprite:'+ARC11_ART[id]]; if(s&&!A['sprite:'+id]) A['sprite:'+id]=s; });
+  }catch(e){ console.error('[cap11] arte',e); } }
+try{ LDC_GAME.stages.push(arc11Art); }catch(e){}
+(function arc11Register(){ try{
+  Object.keys(ARC11_REC).forEach(id=>{ const R=ARC11_REC[id], st=ARC11_START[id];
+    CHAR[id]={name:R.name,row:R.row,base:R.base,gr:R.gr,ranged:!!R.ranged,reach:!!R.reach,elem:R.elem||null,tech:R.tech.slice(),link:R.link.slice()}; if(!R.elem) delete CHAR[id].elem;
+    const nk=Object.assign({},R.base); [st[0],st[1]].forEach(([iid,nm,kind,stats,desc],i)=>{ for(const k in stats) nk[k]-=stats[k];
+      EQUIP.items[iid]={slot:i?'armadura':'arma',kind,who:[id],stats,tags:[],price:0,source:'inicial',name:'s/d',desc:'s/d'}; MENUTXT.equip[iid]={name:nm,desc:Object.keys(stats).map(k=>k.toUpperCase()+' +'+stats[k]).join(', ')+'. '+desc}; });
+    EQUIP.naked[id]=nk; EQUIP.start[id]={arma:st[0][0],arma2:null,armadura:st[1][0],accesorio:null};
+    EQUIP.grades[id]=Object.assign({},EQUIP.grades[ARC11_GRADE[id]]||EQUIP.grades.bram||{});
+    IMP[id]=ARC11_IMP[id];
+    Object.keys(EQUIP.items).forEach(k=>{ const it=EQUIP.items[k]; if(!it||!Array.isArray(it.who)||it.who.includes(id)) return;
+      if(it.slot==='accesorio'&&it.who.includes('darra')) it.who.push(id);
+      else if(it.slot==='arma'&&it.kind===st[0][2]&&it.who.includes(ARC11_GRADE[id])) it.who.push(id); });
+  });
+  Object.assign(TECH,ARC11_TECH);
+  Object.assign(ARC_ENEMY,ARC11_ENEMY); Object.assign(ENEMY,ARC11_ENEMY); Object.assign(ARC_AI,ARC11_AI);
+  Object.assign(SPRMAP,ARC11_ART);
+  Object.assign(PXFB,{aurel:'ewald',corisande:'casimir',brakh:'hoskel',grunna:'dov',hesk:'darra',cosimo:'casimir',brunel:'darra',nell:'lina',nima:'zarpa',brena:'yenna',torvo:'dov',rina:'darra',
+    fenna:'ismena',sylka:'zarpa',marta:'zarpa',coral:'hedda',constructo_halvar:'kett',varek_jefe:'varek',piloto:'darra',aldren:'severo',mensajero:'guardia'});
+  try{ Object.assign(ARC_FXB,{aurel:'atk_espada',corisande:'atk_baston',brakh:'atk_espada',grunna:'atk_maza',hesk:'atk_espada',cosimo:'atk_arco',brunel:'atk_maza',nell:'atk_espada',nima:'atk_baston',
+    brena:'atk_baston',torvo:'atk_arco',rina:'atk_arco',fenna:'atk_baston',sylka:'atk_espada',coral:'atk_baston',valdris:'atk_espada',constructo_halvar:'atk_maza',varek_jefe:'atk_maza'}); }catch(e){}
+  try{ Object.assign(ARC_FXA,{carga_lanzas:'corte',jaque_sombra:'imp_severo_0',aullido_clan:'aullido',rompemuros:'corte',sobrecarga_eter:'imp_severo_2',tiro_consular:'corte',piston_bronce:'corte',abordaje:'corte',
+    danza_cascabel:'imp_simona_1',pradera:'cura',barril_espuma:'imp_severo_2',chispa_rina:'corte',caliz_fuego:'imp_severo_2',cola_humo:'corte',marea_clara:'cura',tajo_ocaso:'corte'});
+    Object.keys(ARC11_IMP).forEach(id=>{ ARC_FXA['imp_'+id+'_0']=ARC_FXA['imp_'+id+'_0']||'imp_simona_1'; ARC_FXA['imp_'+id+'_2']=ARC_FXA['imp_'+id+'_2']||'imp_nach_1'; }); }catch(e){}
+  Object.assign(NPCNAME,{aurel:'Ser Aurel',corisande:'Corisande',brakh:'Brakh',grunna:'Maestra Grunna',hesk:'Teniente Hesk',cosimo:'Cósimo',brunel:'Brunel',nell:'Capitana Nell',nima:'Nima',
+    brena:'Brena',torvo:'Maese Torvo',rina:'Rina',fenna:'Fenna',sylka:'Sylka',marta:'Marta Dulce',coral:'Infanta Coral',piloto:'Piloto de Halvar',aldren:'Duque Aldren Mor',mensajero:'Mensajero',
+    varek_jefe:'Varek Mor',exo_infante_de_halvar:'Constructo de Halvar'});
+  // Varek: segunda fase cuando el Asalto llega al tercer frente (la dispara el propio Asalto); acá, la línea del jefe al bajar del 50 %
+  try{ Object.assign(BOSSF,{varek_jefe:{at:0.5,line:'¿Eso es todo? Mi padre pegaba más fuerte.',atk:1.08,vel:1.05}}); }catch(e){}
+  try{ Object.assign(DUELO_FRASES,{
+    valdris:{ A:['…','Un paso. Otro paso.','El ocaso no avisa.'], D:['El yelmo aguanta.','…','No me apuro.'], X:['¡Aguijón!','…ahora.','¡Del ocaso no se vuelve!'] } }); }catch(e){}
+}catch(e){ console.error('[cap11] registro',e); } })();
+/* ==================== MÓDULO arco3/cap11_textos.js ==================== */
+/* ============================================================
+   ARCO III · CAPÍTULO 11 · «Asalto en Tres Frentes» — textos (Hermes). Solo datos.
+   Título aprobado el 26/11. Canon que entra acá: Varek Mor marcha sobre el Bastión y cae en el primer Asalto en Tres Frentes (Etapa 6 A2:
+   tres grupos de seis, la vida del jefe se conserva, golpe final de Ilian con Nach al lado); Valdris deserta y se lo acepta o se lo
+   ejecuta (perdible); la espía zorra se va con los planos y cambia de bando en el asedio; el piloto de constructos se rinde en el asedio y
+   releva a Dov en el taller; en la ruta del Lacre Roto, Lenk se escapa. El Tribunal anuncia el Juicio contra el ejército (gancho del Arco IV).
+   Decisiones de Claude aprobadas por Brian el 04/12 («ok con todas tus preferencias»): reparto de los exclusivos por ruta, los tres frentes
+   en el Bastión (Gran Puerta, Muralla del Río y Claustro), Nell y la Infanta Coral en el muelle, Fenna por el Índice gris de Lenk.
+   ============================================================ */
+LINES.cap11 = {
+  cartel: { n:11, titulo:'Asalto en Tres Frentes', fecha:'2 al 14 de Capricornio de 3012' },
+  toasts: { aurel:'Ser Aurel Vanthe se suma: la caballería del rey.', corisande:'Corisande Aldaine se suma: la consejera callada.', brakh:'Brakh Colmillo-Viejo se suma: el jefe de clan.',
+    grunna:'La Maestra Grunna se suma: abre murallas y cierra otras.', hesk:'El Teniente Hesk se suma: desertor de Halvar.', cosimo:'Cósimo Ferrante se suma: once favores en once bolsillos.',
+    nell:'La Capitana Nell se suma con su barco.', coral:'La Infanta Coral de Maresol se suma.', nima:'Nima Cascabel se suma: la hermana de Zarpa.', brena:'Brena Pezuña-Clara se suma: la pastora del clan.',
+    torvo:'Maese Torvo se suma: el Bastión tiene cervecería.', rina:'Rina Chispa se suma: la armera.', rinaNo:'Rina se fue: no encontró con quién hablar de fusiles.', fenna:'Fenna Cáliz se suma con el Índice gris.',
+    fennaNo:'Fenna se fue sin el Índice. Va a volver.', planos:'Los planos del Bastión desaparecieron.', brunel:'Brunel Oska se rinde y se suma: el taller tiene piloto.',
+    sylka:'Sylka Ceniza-Roja se suma, con su nombre de verdad.', valdris:'Valdris se suma: el caballero negro cambió de bando.', valdrisNo:'Valdris fue ejecutado al amanecer.',
+    lenkHuye:'Ambrós Lenk escapó de la celda.', varek:'Varek Mor cayó.', pago:'Le pagaste 600 coronas a la Capitana Nell.', promesa:'Le prometiste a Nell el botín de la Rosa.', capFin:'Fin del Capítulo 11 · Fin del Arco III' },
+  codex: { enemies: {
+    constructo_halvar:{tipo:'Constructo · Cantón de Halvar',zona:'La Gran Puerta del Bastión (Cap. 11)',lore:'Tres metros de bronce y vapor con un piloto adentro. Halvar se los alquila a quien pague; la Rosa pagó.'},
+    varek_jefe:{tipo:'Gran Maestre de la Rosa Ceniza',zona:'El Bastión Gris (Cap. 11)',lore:'Varek Mor, el Mastín de la Rosa. Quemó Hollin con un hacha al hombro. Pelea como alguien que quiere que su padre lo esté mirando.'} } },
+  keyItems: {
+    indice_gris:{ n:'Índice gris', d:'Una libreta negra de Ambrós Lenk, cosida con hilo gris. Cada página tiene una fecha, un lugar y una hora. Ninguna tiene un nombre.' },
+    planos_varek:{ n:'Planos falsos de la Rosa', d:'Los planos del Bastión que Sylka le llevó a Varek, con las tres puertas cambiadas de lugar. Ella misma los dibujó mal.' } },
+  scenes: {
+    // ---------------- Tramo 1 · «Doce días» ----------------
+    c11_mesa: [
+      ['title','Doce días','2 de Capricornio de 3012, el claustro',1.4], ['vig',0.35],
+      ['narr','La mesa del claustro está cubierta de mapas. Kiri dibujó encima, con carbón, tres flechas negras que bajan desde Corvaine.'],
+      ['say','kiri','Tres columnas. La grande por el camino real, a la Gran Puerta. Otra por el río, con balsas. Y una chica que nadie vio salir, que va a aparecer donde menos queramos.','n'],
+      ['say','maela','Tres frentes a la vez. No tenemos tres ejércitos.','t'],
+      ['say','severo','Tenemos cuarenta y tantos que pelean, y seis no alcanzan para nada. Varek va a tirar todo contra una puerta, y cuando esa ceda, contra la siguiente.','n'],
+      ['say','ilian','Entonces que lo espere un grupo distinto en cada puerta. Seis acá, seis en el río, seis en el claustro. Que llegue cansado a cada una.','d'],
+      ['say','nach','¿Y si el primero no lo para?','o'],
+      ['say','ilian','Lo frena. El segundo lo lastima. El tercero termina. Nadie tiene que ganar solo.','d'],
+      ['say','severo','Un asalto en tres frentes. En los libros del Tribunal tiene nombre: así se cazaba a los Vástagos grandes. Hace falta gente entrenada, no solo los de siempre.','t'],
+      ['say','maela','Doce días para que cuarenta personas aprendan a pelear juntas. Está bien. Me gustan los imposibles chicos.','m'],
+      ['hook','plan']
+    ],
+    c11_aliados: [
+      ['title','Los que vinieron por la ruta','4 de Capricornio, la Gran Puerta',1.4], ['vig',0.3],
+      ['if',{flag:'ruta_corona'},
+        [['narr','Por el camino real llegan doce jinetes grises con una sola bandera: el escudo del rey Leomar, sin rosa encima. Adelante, un caballero canoso, y a su lado una mujer de gris que no mira a nadie.'],
+         ['show','aurel'], ['show','corisande'],
+         ['say','aurel','Ser Aurel Vanthe, de la caballería del rey. Tres años esperé que alguien fuera a buscarlo. Fueron ustedes. Le debo la lanza.','d'],
+         ['say','corisande','Corisande Aldaine. Fui consejera de la corte hasta que el Regente dejó de pedir consejo. El rey me manda decirles una cosa: que no tengan apuro en ganar, que tengan apuro en no perder a nadie.','n'],
+         ['if',{flag:'c11_con_casimir'},[['say','casimir','Corisande. Pensé que estabas muerta.','o'],['say','corisande','Lo estaba. En los papeles. Igual que vos, Casimir.','m']],[]],
+         ['hook','joinCorona']],
+        [['if',{flag:'ruta_liga'},
+          [['narr','Por el bosque bajan lobos. Muchos. Detrás de ellos, un bestial viejo con la cara cruzada de cicatrices y, montada en un carro de bueyes cargado de picos y sogas, una enana que fuma en pipa.'],
+           ['show','brakh'], ['show','grunna'],
+           ['say','brakh','Brakh Colmillo-Viejo. Nueve de los once clanes de Hirka dicen que la Liga es una buena idea. Yo soy los nueve.','d'],
+           ['say','grunna','Maestra Grunna Pico-Hondo. Tiré tres murallas en mi vida y cerré una. Esta la vamos a cerrar. Mostrame las grietas, muchacho.','a'],
+           ['if',{flag:'c11_con_hoskel'},[['say','hoskel','Brakh. Mi clan te debe un invierno.','n'],['say','brakh','Tu clan no me debe nada. Tu clan está muerto, Hoskel. Por eso vine.','t']],[]],
+           ['hook','joinLiga']],
+          [['narr','Al atardecer llegan dos que no se parecen en nada: un soldado de Halvar con la exoarmadura humeando y un hombre de terciopelo verde que se baja de un carruaje alquilado como si fuera suyo.'],
+           ['show','hesk'], ['show','cosimo'],
+           ['say','hesk','Teniente Hesk Ardo. Desertor de Halvar desde hace nueve días. Me dijeron que acá juzgan al Tribunal. Quiero ver.','d'],
+           ['say','cosimo','Cósimo Ferrante, cónsul menor de Lisandra. Menor, digo, porque el mayor se asusta. Traigo una carta sin firma de una dama de Libra que ustedes conocen.','m'],
+           ['say','severo','Selene.','t'],
+           ['say','cosimo','Yo no dije nombres. Nunca digo nombres. Por eso sigo vivo.','n'],
+           ['hook','joinLacre']]]]],
+      ['say','ilian','Bienvenidos al Bastión. Tiene goteras.','n']
+    ],
+    c11_muelle: [
+      ['title','El muelle','5 de Capricornio',1.2], ['vig',0.3],
+      ['narr','Al muelle del Bastión entra un barco de velas remendadas con un tiburón pintado en la proa. La capitana salta a tierra antes de que tiren la soga.'],
+      ['show','nell'],
+      ['say','nell','Capitana Nell Borrasca, de Brava. Tengo un barco, cuarenta remos y una pasajera que no pagó. Vendo todo junto.','a'],
+      ['narr','Detrás de ella baja una chica de diecinueve años, empapada, con un vestido azul de corte y un bastón de nácar.'],
+      ['show','coral'],
+      ['say','coral','Infanta Coral de Maresol. Mis primos quieren que el trono sea suyo, y para eso yo tengo que estar en el fondo del mar. Pido asilo. Puedo curar a cambio.','t'],
+      ['say','maela','¿Y la capitana qué pide?','o'],
+      ['say','nell','Seiscientas coronas. O el botín de la Rosa cuando la rompan, que es más, pero es fiado.','m'],
+      ['?',[
+        {label:'Pagarle 600 coronas ahora', do:[['hook','pagoNell'],['say','nell','Me gusta la gente que paga. Es rara.','h']]},
+        {label:'Prometerle el botín de la Rosa', do:[['hook','promesaNell'],['say','nell','Fiado. Bueno. Si mueren, cobro igual: me quedo con el barco de ustedes.','m']]}
+      ],'¿Qué le ofrecemos a Nell?'],
+      ['say','coral','Gracias. No voy a molestar. Bueno, un poco: me mareo en tierra.','n'],
+      ['hook','joinMuelle']
+    ],
+    c11_patio: [
+      ['title','El patio se llena','6 a 9 de Capricornio',1.2], ['vig',0.3],
+      ['narr','En el patio del Bastión no queda lugar para tender ropa. Llegan carros, rebaños y un barril que camina solo: abajo hay un enano.'],
+      ['show','nima'],
+      ['if',{flag:'c11_con_zarpa'},
+        [['say','zarpa','…¿Nima?','o'],['say','nima','Te tardaste once años en volver, hermana. Vine yo.','s'],['say','zarpa','Te compraron en Áurea. Te busqué.','t'],['say','nima','Ya sé. Me contó un gladiador. Me contó todo. Vamos, que acá hay que bailar para no llorar.','n']],
+        [['say','nima','Busco a una ladrona felina, flaca, con una cicatriz en la oreja. ¿No? Me quedo igual. Algún día pasa.','n']]],
+      ['show','brena'],
+      ['if',{flag:'c11_con_hoskel'},
+        [['say','brena','¿Hoskel? Hoskel. Traje lo que quedó del rebaño: once ciervas. Y yo.','s'],['say','hoskel','Alcanza.','n']],
+        [['say','brena','Brena Pezuña-Clara. Mi clan se fue con la cacería. Me quedé con las ciervas. Busco un lugar donde no las cacen.','t']]],
+      ['show','torvo'],
+      ['say','torvo','Maese Torvo Espuma-Negra. Solo trabajo para ejércitos con fama. Me contaron lo de la arena y lo del rey. Tienen fama. ¿Dónde pongo las cubas?','d'],
+      ['say','odo','Acá. Al lado de la capilla. Por si hay que bendecirlas.','h'],
+      ['hook','joinPatio']
+    ],
+    c11_taller: [
+      ['title','La armera','10 de Capricornio, el taller',1.2], ['vig',0.35],
+      ['narr','En el taller hay una muchacha semibestial con orejas de liebre y las manos negras de pólvora, desarmando un fusil sobre la mesa de Dov.'],
+      ['show','rina'],
+      ['say','rina','No hablo con soldados. Hablo con gente que entiende de resortes. ¿Hay alguien acá que entienda de resortes?','a'],
+      ['if',{flag:'c11_con_ingeniero'},
+        [['if',{flag:'c11_con_dov'},[['say','dov','Yo entiendo de resortes. Ese está montado al revés.','n']],[['say','teo','Yo. El resorte va al revés.','n']]],
+         ['say','rina','…¿Al revés? A ver. Ah. Ah. Bueno. Me quedo. Pero el banco de la izquierda es mío.','h'],
+         ['hook','joinRina']],
+        [['say','ilian','Hay gente que entiende de flechas.','n'],['say','rina','Flechas. Qué tierno. Me voy a Vesper, que ahí hay ingenieros.','m'],['hook','rinaSeVa']]]
+    ],
+    c11_celda: [
+      ['title','El Índice gris','10 de Capricornio, la celda',1.4], ['vig',0.45],
+      ['narr','En la celda de Ambrós Lenk, debajo del jergón, Severo encontró una libreta negra cosida con hilo gris. La está leyendo en el pasillo cuando una mujer con una toga sin sello le cierra el paso.'],
+      ['show','fenna'],
+      ['say','fenna','Fenna Cáliz. Me echaron de la Biblioteca de Ostrel por leer el estante prohibido. Esa libreta salió de ese estante. Es mía, o es de nadie.','a'],
+      ['say','severo','Es un índice. Fechas, lugares, horas. Sin nombres. Si la entiendo, entiendo a la Inquisición.','t'],
+      ['say','fenna','No la va a entender. Está escrita en cifra de archivo. Yo la leo en una noche. Démela y me quedo; y le leo todo lo que dice.','n'],
+      ['?',[
+        {label:'Dársela a Fenna', do:[['hook','indiceFenna'],['say','fenna','Bien. Mañana le cuento qué hora era en Kael-Varn.','d']]},
+        {label:'Que la guarde Severo', do:[['hook','indiceSevero'],['say','fenna','Entonces me voy a buscar otra. Hay más. Y cuando la encuentre, la van a querer.','a']]}
+      ],'¿Quién se queda con el Índice gris?'],
+      ['narr','Desde adentro de la celda, Lenk pregunta, con mucha educación, qué hora es. Nadie le contesta.']
+    ],
+    c11_cocina: [
+      ['title','Marta Dulce','11 de Capricornio, la cocina',1.2], ['vig',0.3],
+      ['narr','La cocina tiene cocinera nueva. Se llama Marta, dice, y hace un pan con miel que en dos días le ganó a todo el patio.'],
+      ['show','marta'],
+      ['say','marta','¿Más pan, capitán? Ay, perdón, no es capitán. ¿Cómo se dice? ¿Comandante?','h'],
+      ['say','ilian','Ilian alcanza.','n'],
+      ['say','marta','Ilian. Qué lindo nombre. ¿Y ese mapa grande del claustro es para la guerra? Es que nunca vi una guerra de cerca. Bueno, de lejos sí.','h'],
+      ['narr','Simona, echada debajo de la mesa, no le saca los ojos de encima. No gruñe. Solo mira.'],
+      ['say','marta','Qué perra seria. Le voy a guardar un hueso.','n']
+    ],
+    // ---------------- Tramo 2 · «La víspera» ----------------
+    c11_planos: [
+      ['title','Los planos','12 de Capricornio, antes del alba',1.4], ['vig',0.5],
+      ['narr','Antes del alba, Severo baja al claustro y encuentra la mesa vacía. No están los planos del Bastión. En la cocina, el horno sigue caliente y el delantal de Marta está doblado sobre la silla.'],
+      ['say','kiri','La vi desde la torre. Salió por la poterna corriendo como un zorro. Era un zorro: tenía cola, Ilian. Una cola roja.','o'],
+      ['say','severo','Varek va a saber por dónde entrar.','a'],
+      ['say','maela','Tres puertas, tres guardias, y ahora sabe cuál es la débil.','t'],
+      ['say','ilian','Entonces que entre por donde lo esperamos. Si cree que sabe, se apura. Si se apura, se cansa.','d'],
+      ['say','nach','A mí me caía bien la cocinera.','s'],
+      ['say','ilian','A mí también. Por eso duele.','n'],
+      ['hook','planos']
+    ],
+    c11_vispera: [
+      ['title','La víspera','13 de Capricornio, la muralla norte',1.4], ['vig',0.5],
+      ['narr','La última noche, los fuegos de la Rosa cubren el valle como un segundo cielo. En la muralla norte, los dos hermanos miran el camino.'],
+      ['say','nach','Son muchos.','t'],
+      ['say','ilian','Son muchos los de Varek. Nosotros somos muchos distintos. Eso cansa más.','n'],
+      ['say','nach','¿Te acordás del puente? Yo lo sostenía y vos no estabas.','s'],
+      ['say','ilian','Me acuerdo todos los días.','t'],
+      ['say','nach','Mañana no lo sostengo solo. Eso quería decir. Nada más.','d'],
+      ['say','ilian','Mañana nadie sostiene nada solo.','d'],
+      ['narr','Olaf se sube a la almena entre los dos y se queda ahí, mirando la oscuridad con los ojos ciegos, como si viera mejor que ellos.'],
+      ['hook','vispera']
+    ],
+    // ---------------- Tramo 3 · «Asalto en Tres Frentes» ----------------
+    c11_formacion: [
+      ['title','Asalto en Tres Frentes','14 de Capricornio, el patio',1.6], ['vig',0.3],
+      ['narr','Antes del amanecer, el patio entero está formado. Tres banderas: la Gran Puerta, la Muralla del Río y el Claustro.'],
+      ['say','severo','Tres grupos de seis. Nadie repite: el que pelea en la puerta no llega al río. Varek va a ir de una a otra, y cada uno le saca lo que pueda.','n'],
+      ['say','maela','Si un grupo cae, el siguiente sigue. No se vuelve atrás a buscar a nadie hasta que termine. Es una orden.','a'],
+      ['say','ilian','Nach, la Gran Puerta. Maela, el río. Yo, el claustro.','d'],
+      ['hook','formar']
+    ],
+    c11_frente1: [
+      ['title','Primer frente · La Gran Puerta','14 de Capricornio, amanecer',1.4], ['vig',0.3],
+      ['narr','La Gran Puerta tiembla tres veces. A la cuarta, se abre hacia adentro, y en el hueco aparecen dos constructos de bronce que echan vapor por la espalda.'],
+      ['narr','Detrás, con el hacha untada de brea al hombro, entra Varek Mor.'],
+      ['show','varek'],
+      ['say','varek','Hollin ardió porque escondía a los asesinos de un príncipe. Esta casa vieja va a arder porque los tiene adentro.','a'],
+      ['say','nach','Hollin ardió porque vos le prendiste fuego.','a'],
+      ['say','varek','Es lo mismo, chico. Siempre es lo mismo.','m'],
+      ['hook','asalto1'],
+      ['narr','Uno de los constructos cae de rodillas en el patio. La escotilla del pecho se abre y sale un hombre flaco, con un casco de vidrio rajado, las manos en alto.'],
+      ['show','brunel'],
+      ['say','brunel','¡No disparen! Brunel Oska, piloto. Me alquilaron con la máquina. A la máquina le pagaron; a mí, no. Me rindo.','o'],
+      ['say','dov','Ese pistón lo ajustaste mal a propósito.','t'],
+      ['say','brunel','…Un poco. Para que no les pegara tan fuerte. ¿Se notó?','n'],
+      ['hook','joinBrunel']
+    ],
+    c11_frente2: [
+      ['title','Segundo frente · La Muralla del Río','14 de Capricornio, media mañana',1.4], ['vig',0.3],
+      ['narr','Varek no se queda en la puerta. Grita algo a los suyos y baja corriendo hacia el río, donde las balsas de la Rosa ya tocan la orilla.'],
+      ['say','varek','¡Al río! ¡La puerta no importa! ¡El que importa está adentro!','a'],
+      ['say','maela','Acá estamos. Vení, perro.','d'],
+      ['hook','asalto2'],
+      ['narr','El agua del Varne baja roja y negra. Varek se tambalea, se limpia la brea de los ojos y mira hacia el claustro.']
+    ],
+    c11_frente3: [
+      ['title','Tercer frente · El Claustro','14 de Capricornio, mediodía',1.4], ['vig',0.35],
+      ['narr','En el claustro, entre las columnas que Kett levantó y la Égida de Aries, el tercer grupo espera. Varek entra por la poterna, la que figuraba en los planos como la más débil.'],
+      ['say','varek','Por acá. Los planos decían por acá.','o'],
+      ['say','ilian','Los planos los dibujó alguien que no te quería mucho.','m'],
+      ['hook','asalto3'],
+      ['hook','duelo']
+    ],
+    // escena dentro del combate del tercer frente (Varek bajo el 30 %)
+    c11_valdris_gira: [
+      ['narr','Por la poterna entra el caballero negro. Varek no se da vuelta: cree que es refuerzo.'],
+      ['say','varek','Valdris. Terminá con el gato y con el ciego. El otro es mío.','a'],
+      ['narr','Valdris levanta el espadón. Lo baja sobre el escudo de Varek.'],
+      ['say','valdris','No.','n'],
+      ['say','varek','…¿Qué?','o'],
+      ['say','valdris','Diez años miré cómo quemabas casas para que tu padre te mirara. No te miró nunca. Ya está.','n'],
+      ['narr','Por la otra puerta entra una mujer zorra de capa ceniza-roja, con una daga en cada mano. La escolta de la Rosa, que venía detrás, se fue por el camino equivocado.'],
+      ['say','marta','Perdón por el pan. Era bueno, igual. Los planos que te llevé estaban mal, Varek. Los dibujé yo.','m']
+    ],
+    c11_caida: [
+      ['title','La caída del Mastín','14 de Capricornio, tarde',1.6], ['vig',0.45],
+      ['hook','musicaCaida'],
+      ['narr','Varek está de rodillas en el claustro, con el hacha partida. La brea se le corrió por la cara como lágrimas negras.'],
+      ['say','varek','Mi padre… ¿Mi padre vino? Le dije que viniera a ver.','s'],
+      ['say','nach','No vino.','t'],
+      ['say','varek','No. Nunca viene.','s'],
+      ['narr','Varek Mor se queda quieto, mirando la puerta, esperando a alguien que no llega. Cuando Severo le toca el hombro, ya no respira.'],
+      ['hook','varekCae'],
+      ['show','sylka'],
+      ['say','sylka','Sylka Ceniza-Roja. Marta Dulce era para la cocina. Espía del Imperio, era. Ya no. El Imperio me pagaba para robar planos; ustedes me dieron pan sin preguntar. Me quedo, si me dejan.','n'],
+      ['say','maela','Una espía que confiesa. Eso no lo vi nunca.','t'],
+      ['say','ilian','Quedate. Pero la cocina la hace otro.','m'],
+      ['hook','joinSylka'],
+      ['if',{flag:'ruta_lacre'},
+        [['narr','Cuando bajan a las celdas, la de Ambrós Lenk está abierta. En el banquito quedan los guantes grises, doblados. Al lado, en el polvo, alguien escribió una hora.'],
+         ['say','severo','Lo sacaron en el ruido del asalto. Sabía la hora exacta.','a'],
+         ['hook','lenkHuye']],
+        [['narr','En las celdas, Ambrós Lenk sigue sentado en su banquito. Escuchó todo el asalto sin moverse. Cuando pasa Severo, pregunta qué hora es.']]]
+    ],
+    c11_valdris: [
+      ['title','El caballero negro','14 de Capricornio, el atardecer',1.6], ['vig',0.45],
+      ['narr','Valdris se arrodilla en el patio, frente a todos. Deja el espadón en el suelo y se saca el yelmo por primera vez. Tiene la cara de un hombre joven, con una marca de escorpión debajo del ojo.'],
+      ['show','valdris'],
+      ['say','valdris','Estuve en el Puente Viejo. No los rematé. Estuve en Hollin. No hice nada para frenarlo. Si me matan, es justo. Si me dejan, peleo con ustedes hasta que me maten otros.','n'],
+      ['say','nach','Vos me dejaste vivir en el puente.','o'],
+      ['say','valdris','Eras otro escorpión. No se pisa a uno de los suyos.','n'],
+      ['say','maela','Quemó Hollin con Varek. Hay gente en este patio que perdió todo en Hollin.','a'],
+      ['say','severo','La justicia y la venganza se parecen mucho de lejos. De cerca, no.','t'],
+      ['?',[
+        {label:'Aceptar su deserción', do:[['hook','valdrisSi'],['say','ilian','Levantate. Agarrá tu espada. Vas a pagar lo de Hollin peleando, no muriendo.','d'],['say','valdris','…Gracias.','n'],['say','nach','Tenés que sonreír más, che.','h']]},
+        {label:'Ejecutarlo al amanecer', do:[['hook','valdrisNo'],['say','ilian','Hollin pide que no. Lo siento.','t'],['say','valdris','No lo sientas. Es justo.','n'],['say','nach','…Ilian.','s']]}
+      ],'¿Qué hacemos con Valdris?']
+    ],
+    c11_ruta: [
+      ['title','Lo que se rompió','16 de Capricornio',1.6], ['vig',0.35],
+      ['if',{flag:'ruta_corona'},
+        [['narr','Dos días después llega una carta con el sello de Corvaine, el de verdad. La trae un mensajero agotado.'],
+         ['say','aurel','Es del rey. Leomar se levantó de la cama. Sin el té de su primo, dice, se siente de cuarenta años. El Duque Aldren huyó al sur cuando supo lo de Varek.','d'],
+         ['say','corisande','La puerta está abierta. El rey la cruza la semana que viene. Pide que estemos.','n']],
+        [['if',{flag:'ruta_liga'},
+          [['narr','Al patio llegan, en una semana, las banderas que faltaban: Iskarra, los barones del norte, los clanes de Hirka, los exiliados de Castel Brenn. Grunna clava la última en la muralla nueva.'],
+           ['say','brakh','Once clanes, ahora. Los dos que faltaban vinieron por Varek muerto. No por la Liga. Igual sirve.','n'],
+           ['say','maela','Una silla para los que nunca la tuvieron. Hay que hacer una mesa más grande.','d']],
+          [['narr','Cósimo entra al claustro con una carta en la mano y, por primera vez, sin sonreír.'],
+           ['say','cosimo','De la dama de Libra. Dice: «El Tribunal ya decidió. Juicio. El 1 de Acuario, en Equinoccia. Vengan a juzgar antes de que los juzguen».','t'],
+           ['say','hesk','En Halvar a eso le dicen una citación. Nosotros le decimos una invitación.','d']]]]],
+      ['narr','Esa misma noche, una campana suena en todas las capillas del continente a la vez. El Tribunal del Zénit anuncia un Juicio contra el ejército del Cuervo Gris, por la muerte del príncipe Edric y de Varek Mor.'],
+      ['say','severo','Ahora sí. Ahora nos tienen miedo.','t'],
+      ['say','ilian','Que nos juzguen. Vamos a llevar las pruebas.','d'],
+      ['narr','Lejos, en una torre de Equinoccia que no figura en ningún mapa, un hombre de túnica blanca dobla una carta y pregunta, sin levantar la vista, qué hora es.'],
+      ['hook','finCap']
+    ]
+  },
+  cast: {
+    c11_titulo:[], c11_mesa:['ilian','nach','maela','severo','kiri'],
+    c11_aliados:['ilian','maela','severo','casimir','hoskel','aurel','corisande','brakh','grunna','hesk','cosimo'],
+    c11_muelle:['ilian','maela','nell','coral'], c11_patio:['zarpa','hoskel','odo','nima','brena','torvo'], c11_taller:['ilian','dov','teo','rina'],
+    c11_celda:['severo','fenna'], c11_cocina:['ilian','marta','simona'], c11_planos:['ilian','nach','maela','severo','kiri'], c11_vispera:['ilian','nach','olaf'],
+    c11_formacion:['ilian','nach','maela','severo'], c11_frente1:['nach','dov','varek','brunel'], c11_frente2:['maela','varek'], c11_frente3:['ilian','varek'],
+    c11_caida:['ilian','nach','maela','severo','varek','sylka'], c11_valdris:['ilian','nach','maela','severo','valdris'], c11_ruta:['ilian','severo','maela','aurel','corisande','brakh','cosimo','hesk']
+  },
+  aff: { scene: { c11_vispera:[['ilian','nach',3]], c11_frente1:[['nach','dov',1]], c11_caida:[['ilian','severo',1]], c11_valdris:[['nach','valdris',2]] } },
+  fichas: {
+    aurel:{ numero:41, nombre:'Ser Aurel Vanthe', edad:'56', raza:'Humano (Corvaine)', clase:'Caballero', faccion:'Corona de Corvaine (caballería del rey)', cita:'Le debo la lanza.',
+      nota:'Exclusivo de la ruta de la Corona. Comandante de la caballería del rey Leomar; esperó tres años a que alguien fuera a buscarlo.' },
+    corisande:{ numero:42, nombre:'Corisande Aldaine', edad:'44', raza:'Humana (Corvaine)', clase:'Mago negro', faccion:'Corona de Corvaine (consejera)', cita:'Que tengan apuro en no perder a nadie.',
+      nota:'Exclusiva de la ruta de la Corona. Consejera de la corte hasta que el Regente dejó de pedir consejo; muerta en los papeles, como Casimir.' },
+    brakh:{ numero:43, nombre:'Brakh Colmillo-Viejo', edad:'61', raza:'Bestial lobo (Hirka)', clase:'Bestia', faccion:'Clanes de Hirka (Liga)', cita:'Yo soy los nueve.',
+      nota:'Exclusivo de la ruta de la Liga. Jefe de clan; habla por nueve de los once clanes de Hirka.' },
+    hesk:{ numero:44, nombre:'Teniente Hesk Ardo', edad:'33', raza:'Injertado (Halvar)', clase:'Exo-Infante', faccion:'Desertor de Halvar (Lacre Roto)', cita:'Quiero ver.',
+      nota:'Exclusivo de la ruta del Lacre Roto. Desertó del Cantón para ver cómo se juzga al Tribunal.' },
+    grunna:{ numero:45, nombre:'Maestra Grunna Pico-Hondo', edad:'212', raza:'Enana (Durmhold)', clase:'Rompemuros', faccion:'Maestros de asedio (Liga)', cita:'Tiré tres murallas y cerré una.',
+      nota:'Exclusiva de la ruta de la Liga. Maestra de asedio; fuma en pipa y conoce cada grieta del Bastión.' },
+    cosimo:{ numero:46, nombre:'Cósimo Ferrante', edad:'38', raza:'Humano (Lisandra)', clase:'Pistolero', faccion:'República de Lisandra (Lacre Roto)', cita:'Nunca digo nombres. Por eso sigo vivo.',
+      nota:'Exclusivo de la ruta del Lacre Roto. Cónsul menor de Lisandra; trae las cartas sin firma de Selene.' },
+    brunel:{ numero:49, nombre:'Brunel Oska', edad:'29', raza:'Injertado (Halvar)', clase:'Exo-Infante', faccion:'El Bastión (taller)', cita:'A la máquina le pagaron; a mí, no.',
+      nota:'Piloto de constructos alquilado por la Rosa; se rindió en la Gran Puerta y releva a Dov en el taller.' },
+    nell:{ numero:52, nombre:'Capitana Nell Borrasca', edad:'35', raza:'Humana (Islas de Brava)', clase:'Pirata', faccion:'Corsaria de Brava', cita:'Vendo todo junto.',
+      nota:'Vende su barco al mejor postor. Un espadachín de Tamaru la anda buscando por una deuda de honor.' },
+    nima:{ numero:54, nombre:'Nima Cascabel', edad:'24', raza:'Bestial felina (Hirka)', clase:'Bardo', faccion:'Ninguna (ex sirvienta en Áurea)', cita:'Acá hay que bailar para no llorar.',
+      nota:'Hermana de Zarpa. La vendieron en Áurea; Xarius le contó dónde estaba su hermana.' },
+    brena:{ numero:56, nombre:'Brena Pezuña-Clara', edad:'27', raza:'Bestial ciervo (Hirka)', clase:'Domador', faccion:'Clan de Hoskel', cita:'Busco un lugar donde no las cacen.',
+      nota:'Pastora del clan de Hoskel que sobrevivió a la cacería. Trajo once ciervas al Bastión.' },
+    torvo:{ numero:58, nombre:'Maese Torvo Espuma-Negra', edad:'188', raza:'Enano (Durmhold)', clase:'Ingeniero', faccion:'El Bastión (cervecería)', cita:'Solo trabajo para ejércitos con fama.',
+      nota:'Maestro cervecero. Llegó cuando el Cuervo ya tenía fama: la arena y el rey.' },
+    rina:{ numero:60, nombre:'Rina Chispa', edad:'21', raza:'Semibestial liebre (Vesper)', clase:'Pistolero', faccion:'El Bastión (armería)', cita:'Hablo con gente que entiende de resortes.',
+      nota:'Armera mestiza. Solo se queda si en la compañía hay un Ingeniero que le corrija un resorte.' },
+    fenna:{ numero:61, nombre:'Fenna Cáliz', edad:'31', raza:'Humana (Ostrel)', clase:'Mago negro', faccion:'Expulsada de la Biblioteca de Ostrel', cita:'Es mía, o es de nadie.',
+      nota:'Maga de fuego. Se suma a cambio del Índice gris de Lenk, que sabe leer.' },
+    sylka:{ numero:62, nombre:'Sylka Ceniza-Roja («Marta Dulce»)', edad:'26', raza:'Bestial zorra', clase:'Ladrón', faccion:'Ex espía del Imperio', cita:'Ustedes me dieron pan sin preguntar.',
+      nota:'Entró como cocinera, se llevó los planos del Bastión y se los dio mal dibujados a Varek. Cambió de bando en el asalto.' },
+    coral:{ numero:37, nombre:'Infanta Coral de Maresol', edad:'19', raza:'Astrálida (hija de Marenna, Cáncer)', clase:'Mago blanco', faccion:'Casa real de Maresol (en el exilio)', cita:'Me mareo en tierra.',
+      nota:'Heredera de una sucesión disputada; sus primos la quieren en el fondo del mar. La Égida de Cáncer la llama desde un naufragio.' },
+    valdris:{ numero:38, nombre:'Valdris', edad:'34', raza:'Astrálida (hijo de Vesh\'ka, Escorpio)', clase:'Caballero oscuro', faccion:'Ex Orden de la Rosa Ceniza', cita:'No se pisa a uno de los suyos.',
+      nota:'Teniente de Varek durante diez años. No remató a nadie en el Puente Viejo. Desertó en el Asalto en Tres Frentes.' }
+  },
+  diario: {
+    chron: {
+      c11_mesa:{h:'Tres frentes',t:['Varek viene con tres columnas. Lo vamos a esperar con tres grupos de seis: la puerta, el río y el claustro.']},
+      c11_aliados:{h:'Los de la ruta',t:['Llegaron los aliados de la ruta que elegimos. El Bastión tiene más bocas y más espadas.']},
+      c11_muelle:{h:'El muelle',t:['La Capitana Nell nos vendió su barco y nos trajo a una infanta de Maresol empapada.']},
+      c11_planos:{h:'La cocinera',t:['Marta se fue con los planos. Kiri la vio correr con cola de zorra.']},
+      c11_vispera:{h:'La víspera',t:['Nach dijo que mañana no sostiene nada solo. Olaf se quedó entre los dos en la muralla.']},
+      c11_caida:{h:'El Mastín',t:['Varek cayó en el claustro esperando a su padre. Marta se llama Sylka y nos dibujó mal los planos a propósito.']},
+      c11_valdris:{h:'El caballero negro',t:['Valdris se sacó el yelmo. Tiene un escorpión debajo del ojo, como Nach en el alma.']},
+      c11_ruta:{h:'El Juicio',t:['El Tribunal nos llama a juicio en Equinoccia. Vamos a llevar las pruebas.']}
+    },
+    people: { varek:'Varek Mor. Esperó a su padre hasta el final.', valdris:'Valdris. El otro escorpión.', sylka:'Sylka. Marta era más dulce. Sylka es más útil.', coral:'Coral. Se marea en tierra.' }
+  }
+};
+LINES.epigrafe[11] = { t:'«Nadie sostiene nada solo.»', de:'Ilian Varre, la víspera del Asalto' };
+try{ ARC.merge(11); }catch(e){ console.error('[arco3] textos cap 11',e); }
+/* v58 · charlas del patio de los reclutas de los capítulos 10 y 11 (Mesa del Bastión › patio; cada una se escucha una vez) */
+try{ LDC_GAME.stages.push(()=>{ try{ BASD.escenas.push(
+  ['arena_foso',['xarius','ssera'],10,[['ssera','En el foso decían que nunca perdías.','n'],['xarius','Nunca perdí.','n'],['ssera','Yo perdí once veces. Y sigo acá.','m'],['xarius','…Eso es más difícil que no perder.','t']]],
+  ['escoba_kett',['escoba','kett'],10,[[null,'Kett le apoya la mano de bronce en el hombro a Escoba. Las luces del pecho de los dos parpadean al mismo ritmo.',''],[null,'Escoba barre un círculo perfecto alrededor de Kett.',''],[null,'Kett asiente. Es la conversación más larga que tuvieron.','']]],
+  ['carnero_escorpion',['xarius','nach'],10,[['nach','¿Y qué se siente ser hijo de un dios?','o'],['xarius','Lo mismo que antes. Me duelen las rodillas igual.','n'],['nach','Ah. Pensé que era mejor.','s'],['xarius','No. Pero ahora sé por qué no me caigo.','h']]],
+  ['hermanas',['zarpa','nima'],11,[['nima','Te robaste la mitad del pan de la cocina.','m'],['zarpa','Un cuarto.','n'],['nima','La mitad. Te vi. Bailo, no estoy ciega.','h'],['zarpa','…Era para vos.','s']]],
+  ['dos_escorpiones',['valdris','nach'],11,[['nach','¿Por qué no me remataste en el puente?','o'],['valdris','Mirabas a tu hermano, no a mí. Nadie que mira así a otro merece morir en un puente.','n'],['nach','Eso es lo más largo que dijiste.','h'],['valdris','No te acostumbres.','m']]],
+  ['marea_y_ancla',['coral','nell'],11,[['coral','Capitana, ¿me enseña a no marearme?','o'],['nell','Se aprende vomitando por la borda. Mucho.','m'],['coral','…Prefiero marearme.','s'],['nell','Eso dicen todas las infantas.','h']]],
+  ['taller_nuevo',['brunel','dov'],11,[['dov','Ese pistón lo ajustaste mal en la puerta.','t'],['brunel','A propósito.','n'],['dov','Ya sé. Por eso te dejo tocar mi taller.','h']]],
+  ['cuba_y_capilla',['torvo','odo'],11,[['torvo','La cerveza no se bendice, fraile.','a'],['odo','Todo se bendice. Más la cerveza.','h'],['torvo','…Bendígala dos veces, entonces.','m']]],
+  ['zorra_y_perra',['sylka','simona'],11,[[null,'Simona se sienta frente a Sylka y la mira fijo.',''],['sylka','Ya sé, ya sé. Te guardé un hueso y me fui igual.','s'],[null,'Simona le apoya la cabeza en la rodilla.',''],['sylka','…No me perdones tan fácil, che.','t']]],
+  ['resortes',['rina','teo'],11,[['rina','Tu ballesta tiene el resorte al revés.','a'],['teo','Mi ballesta funciona.','n'],['rina','Funciona al revés. Dame diez minutos.','m']]],
+  ['indice_y_humo',['fenna','tilo'],11,[['fenna','Tu grimorio es de la sección prohibida de Ostrel.','o'],['tilo','Mi grimorio es mío.','a'],['fenna','Bien dicho. Yo dije lo mismo y me echaron.','h']]],
+  ['ciervas',['brena','hoskel'],11,[['brena','Las ciervas te reconocen. Las once.','n'],['hoskel','Yo las crié. Hace mucho.','s'],['brena','Todavía te siguen.','t']]],
+  ['halvar_halvar',['hesk','darra'],11,[['hesk','Te vi en Ferrumbre. Eras la mejor del regimiento.','n'],['darra','Era la que más se quejaba.','m'],['hesk','Es lo mismo en Halvar.','h']]],
+  ['caballeria_reina',['aurel','elowen'],11,[['aurel','Alteza, mi lanza es suya si la Corona la llama.','d'],['elowen','No soy su reina, Ser Aurel.','t'],['aurel','Todavía no. Las lanzas esperamos bien.','n']]]
+); }catch(e){ console.error('[cap11] charlas',e); } }); }catch(e){}
+/* ==================== MÓDULO arco3/cap11_mundo.js ==================== */
+/* ============================================================
+   ARCO III · CAPÍTULO 11 · «Asalto en Tres Frentes» (v58 · 04/12/2026 · textos LINES.cap11)
+   Tramo 1 · Doce días: c11_mesa, c11_aliados (exclusivos de la ruta), c11_muelle (Nell y Coral), c11_patio (Nima, Brena, Torvo),
+     c11_taller (Rina, si hay un Ingeniero), c11_celda (Fenna y el Índice gris), c11_cocina (Marta Dulce).
+   Tramo 2 · La víspera: c11_planos (Marta se va con los planos), c11_vispera.
+   Tramo 3 · Asalto en Tres Frentes: c11_formacion (tres grupos de seis), c11_frente1 (la Gran Puerta; Brunel se rinde),
+     c11_frente2 (la Muralla del Río), c11_frente3 (el Claustro; Valdris se da vuelta; duelo de Ilian), c11_caida, c11_valdris, c11_ruta,
+     c11_fin (Fin del Arco III), c11_avance.
+   EL ASALTO (Etapa 6 A2): tres grupos de seis, nadie repite; la vida de Varek se conserva de frente a frente (y se cura 4 % al cambiar);
+   si un grupo cae, Varek sigue al frente siguiente con Furia (+10 % de ATQ por grupo caído); bajo el 10 % en el Claustro, duelo de
+   Ilian (con Nach al lado). Si cae también el tercer grupo, se reintenta el tercer frente (o en modo Historia).
+   El estado vive en G.flags.asalto ({g:[[…],[…],[…]], pv, furia, f3pv}) para que un guardado a mitad del Asalto siga donde quedó.
+   ============================================================ */
+(function(){
+const L11=()=>LINES.cap11||{};
+const tst=k=>{ if(!AUTO) toast(String((L11().toasts||{})[k]||''),2600); };
+const mark=x=>{ try{ window.__LDC_ARCO2=(window.__LDC_ARCO2||[]).concat([x]); }catch(e){} };
+const noche=k=>(c)=>{ c.fillStyle='rgba(10,14,40,'+k+')'; c.fillRect(0,0,W,H); };
+const fuego=k=>(c)=>{ c.fillStyle='rgba(60,18,6,'+k+')'; c.fillRect(0,0,W,H); };
+async function painted(bg,name,hk,opt){ opt=opt||{}; mark('>'+name); try{ arc2SpFix(); }catch(e){} try{ arc3Art(); }catch(e){} try{ arc10Art(); }catch(e){} try{ arc11Art(); }catch(e){} if(opt.music) playMusic(musUbic('escena',name,opt.music)); const st=await stageIn(bg,name,opt.ms||600,opt);
+  await playScene(name,stageCtx(st,ARC.hooks(typeof hk==='function'?hk(st):(hk||{})))); hideDialog(); mark('<'+name); await PFXI.cover('C9',opt.out||400); return st; }
+const lvlCore=()=>{ try{ const v=Object.values(G.party||{}).map(m=>m.lvl|0).sort((a,b)=>b-a).slice(0,6); return Math.max(20,Math.round(v.reduce((a,b)=>a+b,0)/Math.max(1,v.length))); }catch(e){ return 24; } };
+const inParty=id=>!!((G.party||{})[id]||(G.away||{})[id]);
+const healAll=()=>Object.values(G.party).forEach(m=>{ const s=stats(m); m.pv=s.pv; m.pm=s.pm; });
+const revive=()=>Object.values(G.party).forEach(m=>{ if(m.pv<=0) m.pv=1; });
+const solo=(scene,ids)=>{ try{ const a=findCast(scene); for(let i=a.length-1;i>=0;i--) if(ids.includes(a[i])&&!inParty(a[i])) a.splice(i,1); }catch(e){} };
+const join=(id,n,toastKey)=>{ if(inParty(id)){ if((G.away||{})[id]) ARC.back(id); return; } ARC.join(id,n); tst(toastKey||id); ARC.log('rec:'+id); };
+const ruta=()=>(G.flags&&G.flags.ruta)||'corona';
+const BZ=()=>window.__LDC_BASZ||null;
+
+/* ---------- el Bastión en el Cap. 11 ---------- */
+/* v58: BASD se define después de los capítulos del Arco III (orden.json): esto corre al terminar de cargar, como etapa */
+try{ LDC_GAME.stages.push(()=>{
+try{ Object.assign(BASD.libro,{aurel:['c11_aliados'],corisande:['c11_aliados'],brakh:['c11_aliados'],grunna:['c11_aliados'],hesk:['c11_aliados'],cosimo:['c11_aliados'],
+  nell:['c11_muelle'],coral:['c11_muelle'],nima:['c11_patio'],brena:['c11_patio'],torvo:['c11_patio'],rina:['c11_taller'],fenna:['c11_celda'],brunel:['c11_frente1'],sylka:['c11_caida'],valdris:['c11_valdris']}); }catch(e){}
+try{ Object.values(BASD).forEach(v=>{ if(Array.isArray(v)) v.forEach(x=>{ if(x&&Array.isArray(x.cap)&&x.cap[1]===10) x.cap=[x.cap[0],11]; }); }); }catch(e){}
+try{ for(const k in BASD) if(BASD[k]&&typeof BASD[k]==='object'&&!Array.isArray(BASD[k])&&BASD[k].gualterio==='Guerrero') Object.assign(BASD[k],{aurel:'Caballero',corisande:'Mago negro',brakh:'Bestia',grunna:'Rompemuros',hesk:'Exo-Infante',cosimo:'Pistolero',
+  brunel:'Exo-Infante',nell:'Pirata',nima:'Bardo',brena:'Domador',torvo:'Ingeniero',rina:'Pistolero',fenna:'Mago negro',sylka:'Ladrón',coral:'Mago blanco',valdris:'Caballero oscuro'}); }catch(e){}
+}); }catch(e){}
+['c11_mesa','c11_patio','c11_vispera'].forEach(id=>{ try{ ARC.step(id,'pre',()=>{ const z=BZ(); return z?z.visitar(id):null; }); }catch(e){} });
+
+/* ============================================================
+   FORMACIÓN · tres grupos de seis (decisión de diseño: Nach manda la Gran Puerta, Maela el Río e Ilian el Claustro; Simona va con Nach)
+   ============================================================ */
+const FR=[{n:'La Gran Puerta',lead:'nach',zone:'ruinas'},{n:'La Muralla del Río',lead:'maela',zone:'rio'},{n:'El Claustro',lead:'ilian',zone:'ruinas'}];
+const FIX={simona:0};
+function sanador(id){ try{ const C=CHAR[id]; return !!(C&&(C.tech||[]).some(k=>TECH[k]&&(TECH[k].special==='cura'||(TECH[k].target==='ally'&&TECH[k].special!=='cubrir')))); }catch(e){ return false; } }
+function poolIds(){ return Object.keys(G.party||{}).filter(id=>CHAR[id]&&G.party[id]); }
+function lockOf(id){ for(let i=0;i<3;i++) if(FR[i].lead===id) return i; if(id in FIX&&G.party[FR[FIX[id]].lead]) return FIX[id]; return -1; }
+// reparto parejo: líderes y fijos, un sanador por grupo, después por nivel en serpentina; al final, al menos dos de primera fila por grupo
+function autoSplit(){ const P=poolIds(), g=[[],[],[]], used=new Set();
+  P.forEach(id=>{ const k=lockOf(id); if(k>=0&&g[k].length<6){ g[k].push(id); used.add(id); } });
+  const lvl=id=>(G.party[id]&&G.party[id].lvl)||1; const rest=P.filter(id=>!used.has(id)).sort((a,b)=>lvl(b)-lvl(a)||a.localeCompare(b));
+  const heal=rest.filter(sanador); for(let i=0;i<3;i++){ if(g[i].some(sanador)) continue; const h=heal.find(id=>!used.has(id)); if(h&&g[i].length<6){ g[i].push(h); used.add(h); } }
+  let dir=1, i=0; for(const id of rest){ if(used.has(id)) continue; let tries=0; while(g[i].length>=6&&tries<3){ i=(i+1)%3; tries++; } if(g[i].length>=6) break; g[i].push(id); used.add(id);
+    i+=dir; if(i>2){ i=2; dir=-1; } else if(i<0){ i=0; dir=1; } }
+  const front=id=>(CHAR[id]||{}).row==='front';
+  for(let a=0;a<3;a++){ let guard=0; while(g[a].filter(front).length<2&&guard++<4){ let done=false;
+    for(let b=0;b<3&&!done;b++){ if(b===a||g[b].filter(front).length<=2) continue; const fb=g[b].find(id=>front(id)&&lockOf(id)<0), fa=g[a].find(id=>!front(id)&&lockOf(id)<0&&!sanador(id));
+      if(fb&&fa){ g[a][g[a].indexOf(fa)]=fb; g[b][g[b].indexOf(fb)]=fa; done=true; } }
+    if(!done) break; } }
+  return g; }
+function formarUI(){ return new Promise(res=>{ if(AUTO){ res(autoSplit()); return; }
+  css11(); let g=autoSplit(), act=0;
+  const L=mkLayer('asalto','Asalto en Tres Frentes'); L.classList.add('as3');
+  const head=el('div','pz-head'); head.appendChild(el('div','pz-title','Asalto en Tres Frentes')); head.appendChild(el('div','pz-sp')); L.appendChild(head);
+  const note=el('p','as3-note','Tres grupos de seis, nadie repite. Varek pasa de un frente al otro con la vida que le quede. Si un grupo cae, el siguiente sigue.'); L.appendChild(note);
+  const body=el('div','pz-body as3-body'); L.appendChild(body);
+  const foot=el('div','as3-foot'); L.appendChild(foot);
+  const card=(id,fn,locked)=>{ const b=btn('as3-m'+(locked?' lock':''),'',fn,{label:(CHAR[id]||{}).name}); try{ b.appendChild(headCanvas(id,36,36)); }catch(e){}
+    const t=el('span'); t.appendChild(el('b',null,(CHAR[id]||{}).name||id)); const m=G.party[id]; t.appendChild(el('small',null,'Nv. '+(m?m.lvl:'?')+' · '+((CHAR[id]||{}).row==='front'?'1.ª fila':'2.ª fila')+(sanador(id)?' · cura':'')+(locked?' · fijo':''))); b.appendChild(t); return b; };
+  const render=()=>{ body.innerHTML=''; foot.innerHTML='';
+    const cols=el('div','as3-cols');
+    g.forEach((grp,i)=>{ const c=el('div','as3-col'+(i===act?' on':'')); const h=btn('as3-h',(i+1)+' · '+FR[i].n+'  '+grp.length+'/6',()=>{ act=i; render(); }); c.appendChild(h);
+      const list=el('div','as3-list'); grp.forEach(id=>{ const lk=lockOf(id)===i; list.appendChild(card(id,()=>{ if(lk) return; grp.splice(grp.indexOf(id),1); act=i; render(); },lk)); });
+      for(let k=grp.length;k<6;k++) list.appendChild(el('div','as3-empty','Lugar libre'));
+      c.appendChild(list); cols.appendChild(c); });
+    body.appendChild(cols);
+    const used=new Set(g.flat()); const free=poolIds().filter(id=>!used.has(id));
+    const pt=el('div','as3-pool-h',free.length?'Sin frente ('+free.length+') · tocá para sumar al grupo '+(act+1):'Todos tienen frente'); body.appendChild(pt);
+    const pool=el('div','as3-pool'); free.sort((a,b)=>((G.party[b]||{}).lvl||0)-((G.party[a]||{}).lvl||0)).forEach(id=>pool.appendChild(card(id,()=>{ if(g[act].length>=6){ toast('El grupo '+(act+1)+' ya tiene seis.',1600); return; } g[act].push(id); if(g[act].length>=6){ const nx=g.findIndex(x=>x.length<6); if(nx>=0) act=nx; } render(); })));
+    body.appendChild(pool);
+    const need=Math.min(6,Math.floor(poolIds().length/3)); const ok=g.every(x=>x.length>=need&&x.length>0);
+    foot.appendChild(btn('','Repartir parejo',()=>{ g=autoSplit(); render(); }));
+    foot.appendChild(btn('','Vaciar',()=>{ g=g.map((x,i)=>x.filter(id=>lockOf(id)===i)); act=0; render(); }));
+    const go=btn('primary','¡A los frentes!',()=>{ dropLayer(L); res(g.map(x=>x.slice())); },{disabled:!ok}); foot.appendChild(go);
+    if(!ok) foot.appendChild(el('span','as3-warn','Faltan lugares: cada grupo necesita '+need+'.'));
+  };
+  render(); setTimeout(()=>{ try{ const b=L.querySelector('.as3-foot .primary'); (b&&!b.disabled?b:L.querySelector('button')).focus(); }catch(e){} },50); }); }
+let CSS11=false;
+function css11(){ if(CSS11) return; CSS11=true; const s=document.createElement('style'); s.textContent=`
+#asalto .as3-note{margin:0 14px 6px;color:#d9cdb2;font-size:14px}
+#asalto .as3-body{display:flex;flex-direction:column;gap:8px;overflow:auto}
+#asalto .as3-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#asalto .as3-col{border:1px solid rgba(201,163,90,.35);border-radius:8px;padding:6px;background:rgba(20,13,6,.55)}
+#asalto .as3-col.on{border-color:var(--au-hi);box-shadow:0 0 0 1px var(--au-hi) inset}
+#asalto .as3-h{width:100%;text-align:left;font-weight:700;margin-bottom:4px}
+#asalto .as3-list{display:grid;gap:3px}
+#asalto .as3-m{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:3px 6px;min-height:40px}
+#asalto .as3-m canvas{flex:0 0 auto;border-radius:4px}
+#asalto .as3-m span{display:grid;min-width:0}#asalto .as3-m b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#asalto .as3-m small{font-size:11px;color:#c8b48a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#asalto .as3-m.lock{opacity:.85;border-style:dashed}
+#asalto .as3-empty{min-height:40px;border:1px dashed rgba(201,163,90,.3);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#8f8066;font-size:12px}
+#asalto .as3-pool-h{font-size:13px;color:#e0c890;margin-top:4px}
+#asalto .as3-pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px}
+#asalto .as3-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:8px 14px;border-top:1px solid rgba(201,163,90,.3)}
+#asalto .as3-warn{color:#f0b0a0;font-size:13px}
+@media (max-width:720px){#asalto .as3-cols{grid-template-columns:1fr}#asalto .as3-col:not(.on) .as3-list{display:none}#asalto .as3-pool{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}#asalto .as3-note{font-size:12px}}
+`; document.head.appendChild(s); }
+
+/* ============================================================
+   EL ASALTO · un combate por frente; la vida de Varek se conserva
+   ============================================================ */
+const THR=[0.67,0.34,0.10];
+const ESC=[n=>[['constructo_halvar',n],['constructo_halvar',n]], n=>[[(typeof lanceroKey==='function'?lanceroKey():'soldado'),n-1],['ballestero',n-1]], n=>[['capitan_rosa',n],['ballestero',n]]];
+function asaltoState(){ const F=G.flags; if(!F.asalto||!Array.isArray(F.asalto.g)) F.asalto={g:autoSplit(),pv:null,furia:0}; return F.asalto; }
+async function frente(st,i){ const A=asaltoState(); const n=lvlCore();
+  let ids=(A.g[i]||[]).filter(id=>G.party[id]); if(!ids.length) ids=arcParty(null);
+  ids.forEach(id=>{ const m=G.party[id]; if(m){ const s=stats(m); m.pv=s.pv; m.pm=s.pm; } });
+  const start=A.pv; if(i===2) A.f3pv=start;
+  const run=async(hist)=>{ if(hist) CUR.hist=true;
+    const cfg={zone:FR[i].zone,party:ids,boss:true,pick:false,music:'varek',noLose:true,enemies:[['varek_jefe',n+2]].concat(ESC[i](n)),
+      endAt:{key:'varek_jefe',pv:THR[i],alt:B=>{ const v=B.units.find(u=>u.side==='e'&&u.key==='varek_jefe'); if(v) A.pv=Math.max(0,v.pv)/v.pvMax; A.wiped=!B.units.some(u=>u.side==='p'&&alive(u)); return false; }},
+      intro:B=>{ B.asalto={frente:i+1}; const v=B.units.find(u=>u.side==='e'&&u.key==='varek_jefe'); if(!v) return;
+        const p0=(i===2&&A.f3pv!=null)?A.f3pv:start; if(p0!=null){ v.pv=Math.max(1,Math.round(v.pvMax*Math.min(1,p0+(i>0?0.04:0)))); }
+        if(A.furia>0){ v.atk=Math.round(v.atk*(1+0.1*A.furia)); v.mag=Math.round(v.mag*(1+0.1*A.furia)); try{ addFloat(B,v,'Furia ×'+A.furia,'#ff8060'); }catch(e){} }
+        if(i<2){ v.exp=0; v.oro=0; } /* la experiencia y el oro de Varek se cobran una sola vez, en el Claustro */
+        B.log='Frente '+(i+1)+' · '+FR[i].n+(A.furia?' · Varek llega con Furia':''); },
+      phases:[]};
+    // con poca vida pelea peor (le pesa que el padre no lo mire): una vez, al 30 % (en el Claustro, además, Valdris se da vuelta)
+    cfg.phases.push({key:'varek_jefe',at:0.3,scene:i===2?'c11_valdris_gira':null,run:async(B,u)=>{ u.atk=Math.round(u.atk*0.9); u.vel=Math.max(1,Math.round(u.vel*0.95)); B.log='Varek mira hacia la puerta. Nadie viene.';
+      if(i===2){ ARC.set('valdris_gira'); B.units.filter(v=>v.side==='e'&&v!==u&&alive(v)).forEach(v=>{ v.pv=0; }); const d=Math.round(u.pvMax*0.05); u.pv=Math.max(Math.round(u.pvMax*0.11),u.pv-d); try{ addFloat(B,u,'-'+d,'#ff6060'); }catch(e){} } }});
+    A.wiped=false; await ARC.fightIn(st,cfg); revive(); CUR.hist=false; };
+  await run(false);
+  if(A.wiped&&(A.pv==null||A.pv>THR[i])){
+    if(i<2){ A.furia=(A.furia|0)+1; ARC.log('asalto:cae'+(i+1)+':'+Math.round((A.pv||0)*100)); if(!AUTO) toast('El grupo '+(i+1)+' cayó. Varek sigue al frente siguiente, con Furia.',3200); return; }
+    // tercer frente: si también cae, se reintenta (el resto del Asalto queda como estaba)
+    let tries=0; while(A.wiped&&A.pv>THR[2]&&tries++<12){ ARC.log('asalto:cae3'); hideDialog();
+      const v=AUTO?'re':await choose([{label:'Reintentar el Claustro',sub:'Varek vuelve a la vida con que entró al tercer frente',value:'re',cls:'primary',auto:true,icon:'go'},{label:'Reintentar en modo Historia',sub:'Enemigos con 25 % menos de vida y ataque',value:'hist',icon:'heart'}],'Cayó el tercer grupo');
+      A.pv=A.f3pv; ids.forEach(id=>{ const m=G.party[id]; if(m){ const s=stats(m); m.pv=s.pv; m.pm=s.pm; } }); await run(v==='hist'); }
+  }
+  ARC.log('asalto:f'+(i+1)+':'+Math.round((A.pv||0)*100)); }
+async function dueloFinal(){ hideDialog(); try{ playMusic('jefe'); }catch(e){}
+  let r={win:true}; try{ r=await DUELO.run({p:'ilian',e:'varek',eName:'Varek Mor',eSpr:'varek',bg:'ruinas',title:'El Claustro',endE:25,endP:20,lines:'varek'}); }catch(e){ console.error('[cap11] duelo',e); }
+  if(!r||!r.win) ARC.set('varek_nach'); ARC.log('duelo:varek:'+(r&&r.win?'ilian':'nach')); }
+
+ARC.cap(11,{
+  order:['c11_titulo','c11_mesa','c11_aliados','c11_muelle','c11_patio','c11_taller','c11_celda','c11_cocina','c11_planos','c11_vispera','c11_formacion','c11_frente1','c11_frente2','c11_frente3','c11_caida','c11_valdris','c11_ruta','c11_fin','c11_avance'],
+  names:{c11_titulo:'Capítulo 11',c11_mesa:'Doce días',c11_aliados:'Los que vinieron por la ruta',c11_muelle:'El muelle',c11_patio:'El patio se llena',c11_taller:'La armera',c11_celda:'El Índice gris',
+    c11_cocina:'Marta Dulce',c11_planos:'Los planos',c11_vispera:'La víspera',c11_formacion:'Asalto en Tres Frentes',c11_frente1:'La Gran Puerta',c11_frente2:'La Muralla del Río',c11_frente3:'El Claustro',
+    c11_caida:'La caída del Mastín',c11_valdris:'El caballero negro',c11_ruta:'Lo que se rompió',c11_fin:'Fin del Arco III',c11_avance:'Continuará'},
+  steps:{
+    async c11_titulo(){ try{ arc3Art(); arc10Art(); arc11Art(); }catch(e){} await ARC.card(11); },
+    // ---- Tramo 1 · «Doce días» ----
+    async c11_mesa(){ await painted('ruinas','c11_mesa',{plan:async()=>{ ARC.log('c11:plan'); }},{music:'estandartes'}); },
+    async c11_aliados(){ const n=lvlCore(); const R=ruta(); ARC.set('ruta_'+R); if(inParty('casimir')) ARC.set('c11_con_casimir'); if(inParty('hoskel')) ARC.set('c11_con_hoskel');
+      solo('c11_aliados',['casimir','hoskel']);
+      const keep={corona:['aurel','corisande'],liga:['brakh','grunna'],lacre:['hesk','cosimo']}[R]||[]; try{ const a=findCast('c11_aliados'); for(let k=a.length-1;k>=0;k--) if(['aurel','corisande','brakh','grunna','hesk','cosimo'].includes(a[k])&&!keep.includes(a[k])) a.splice(k,1); }catch(e){}
+      await painted('ruinas','c11_aliados',{
+        joinCorona:async()=>{ join('aurel',n); join('corisande',n); },
+        joinLiga:async()=>{ join('brakh',n); join('grunna',n); },
+        joinLacre:async()=>{ join('hesk',n); join('cosimo',n); } },{music:'estandartes'}); },
+    async c11_muelle(){ const n=lvlCore();
+      await painted('costa','c11_muelle',{
+        pagoNell:async()=>{ if((G.oro|0)>=600){ G.oro-=600; ARC.set('nell_pago'); tst('pago'); } else { ARC.set('nell_promesa'); if(!AUTO) toast('No alcanzan las coronas: Nell acepta el botín, fiado.',2800); } },
+        promesaNell:async()=>{ ARC.set('nell_promesa'); tst('promesa'); },
+        joinMuelle:async()=>{ join('nell',n); join('coral',n); } },{music:'fiordo'}); },
+    async c11_patio(){ const n=lvlCore(); if(inParty('zarpa')) ARC.set('c11_con_zarpa'); if(inParty('hoskel')) ARC.set('c11_con_hoskel'); solo('c11_patio',['zarpa','hoskel','odo']);
+      await painted('ruinas','c11_patio',{joinPatio:async()=>{ join('nima',n); join('brena',n); join('torvo',n); }},{music:'bastion'}); },
+    async c11_taller(){ const n=lvlCore(); const dov=inParty('dov'), teo=inParty('teo'); if(dov||teo) ARC.set('c11_con_ingeniero'); if(dov) ARC.set('c11_con_dov'); solo('c11_taller',['dov','teo']);
+      await painted('ruinas','c11_taller',{joinRina:async()=>join('rina',n), rinaSeVa:async()=>{ ARC.set('rina_pend'); tst('rinaNo'); ARC.log('rina:se_va'); }},{music:'bastion'}); },
+    async c11_celda(){ const n=lvlCore();
+      await painted('ruinas','c11_celda',{
+        indiceFenna:async()=>{ ARC.set('indice_fenna'); join('fenna',n); },
+        indiceSevero:async()=>{ ARC.set('indice_severo'); ARC.set('fenna_pend'); try{ ARC.key('indice_gris'); }catch(e){} tst('fennaNo'); ARC.log('fenna:se_va'); } },{music:'intriga',over:noche(0.3)}); },
+    async c11_cocina(){ solo('c11_cocina',['simona']); await painted('casa','c11_cocina',{},{music:'calma'}); },
+    // ---- Tramo 2 · «La víspera» ----
+    async c11_planos(){ await painted('ruinas','c11_planos',{planos:async()=>{ ARC.set('planos_robados'); tst('planos'); }},{music:'intriga',over:noche(0.45)}); try{ SAVES.auto('capitulo'); }catch(e){} },
+    async c11_vispera(){ await painted('ruinas','c11_vispera',{vispera:async()=>{ healAll(); ARC.set('c11_vispera'); }},{music:'juramento',over:noche(0.5)}); },
+    // ---- Tramo 3 · «Asalto en Tres Frentes» ----
+    async c11_formacion(){ await painted('ruinas','c11_formacion',{formar:async()=>{ hideDialog(); const g=await formarUI(); G.flags.asalto={g,pv:null,furia:0}; ARC.log('asalto:grupos:'+g.map(x=>x.length).join('-')); }},{music:'varek'});
+      try{ SAVES.auto('capitulo'); }catch(e){} },
+    async c11_frente1(){ const n=lvlCore();
+      await painted('ruinas','c11_frente1',st=>({ asalto1:async()=>{ await frente(st,0); }, joinBrunel:async()=>join('brunel',n) }),{music:'varek',over:fuego(0.18)}); },
+    async c11_frente2(){ await painted('rio','c11_frente2',st=>({ asalto2:async()=>{ await frente(st,1); } }),{music:'varek',over:fuego(0.22)}); },
+    async c11_frente3(){ await painted('ruinas','c11_frente3',st=>({ asalto3:async()=>{ await frente(st,2); }, duelo:async()=>{ await dueloFinal(); } }),{music:'varek',over:fuego(0.26)});
+      healAll(); },
+    async c11_caida(){ const n=lvlCore();
+      await painted('ruinas','c11_caida',{
+        musicaCaida:async()=>{ try{ playMusic('despedida'); }catch(e){} },
+        varekCae:async()=>{ ARC.set('varek_cae'); tst('varek'); ARC.log('jefe:varek'); },
+        joinSylka:async()=>{ ARC.set('sylka_ok'); join('sylka',n); },
+        lenkHuye:async()=>{ ARC.set('lenk_huye'); tst('lenkHuye'); ARC.log('lenk:huye'); } },{music:'despedida',over:noche(0.25)}); },
+    async c11_valdris(){ const n=lvlCore();
+      await painted('ruinas','c11_valdris',{
+        valdrisSi:async()=>{ ARC.set('valdris_ok'); join('valdris',n); },
+        valdrisNo:async()=>{ ARC.set('valdris_ejecutado'); tst('valdrisNo'); ARC.log('valdris:ejecutado'); } },{music:'despedida',over:noche(0.35)}); },
+    async c11_ruta(){ const R=ruta(); ARC.set('ruta_'+R); solo('c11_ruta',['aurel','corisande','brakh','cosimo','hesk','grunna']);
+      await painted('ruinas','c11_ruta',{finCap:async()=>{ ARC.set('cap11_ok'); ARC.set('arco3_ok'); ARC.set('juicio_anunciado'); await ARC.capEnd(11); }},{music:'jueces'}); try{ SAVES.auto('capitulo'); }catch(e){} },
+    async c11_fin(){ if(AUTO){ mark('fin_arco3'); return; } // cartel del fin del Arco III
+      stopMusic(); playMusic('juramento'); hideDialog();
+      setScene({draw(c,dt){ drawBG(c,'noche',dt); c.fillStyle='rgba(0,0,0,.45)'; c.fillRect(0,70,W,150); c.textAlign='center'; c.fillStyle='#e0b860'; c.font='700 '+FSZ(13)+'px "Alegreya Sans SC", system-ui, sans-serif'; c.fillText('FIN DEL ARCO III',W/2,104);
+        c.fillStyle='#f4e8c8'; c.font='26px "Marcellus SC", Georgia, serif'; c.fillText('La Concordia Rota',W/2,138); c.fillStyle='#d9dfec'; c.font='15px Alegreya, Georgia, serif'; c.fillText('¿A qué orden servimos?',W/2,168);
+        c.fillStyle='#c8b48a'; c.font='13px Alegreya, Georgia, serif'; c.fillText('Arco IV · La Historia Sellada',W/2,196); }});
+      await fadeTo(0,600); await choose([{label:'Seguir',value:1,cls:'primary',icon:'go',auto:true}],'Fin del Arco III'); await fadeTo(1,400); },
+    async c11_avance(){ // v58: fin de lo jugable en esta versión; la próxima versión sigue con el Arco IV
+      mark('avance'); if(AUTO){ await new Promise(r=>setTimeout(r,3000)); return; }
+      stopMusic(); playMusic('title'); hideDialog();
+      setScene({draw(c,dt){ drawBG(c,'noche',dt); c.fillStyle='rgba(0,0,0,.4)'; c.fillRect(0,80,W,120); c.textAlign='center'; c.fillStyle='#f4e8c8'; c.font='24px "Marcellus SC", Georgia, serif'; c.fillText('Capítulo 11 · Asalto en Tres Frentes',W/2,118);
+        c.fillStyle='#e0b860'; c.font='700 '+FSZ(13)+'px "Alegreya Sans SC", system-ui, sans-serif'; c.fillText('EL ARCO IV SIGUE EN LA PRÓXIMA VERSIÓN',W/2,146); c.fillStyle='#d9dfec'; c.font='14px Alegreya, Georgia, serif'; c.fillText('Tu partida quedó guardada acá.',W/2,172); }});
+      await fadeTo(0,600); await choose([{label:'Volver al título',value:1,cls:'primary',icon:'back'}],'Fin del Capítulo 11'); try{ location.reload(); }catch(e){} await new Promise(()=>{}); }
+  }});
+try{ window.__LDC_ASALTO={autoSplit,formarUI,state:()=>G.flags.asalto}; }catch(e){}
 })();
 /* ==================== MÓDULO viaje.js ==================== */
 /* ============================================================
@@ -36617,7 +37345,7 @@ function presoPuesta(){ const S=LINES.scenes&&LINES.scenes.campamento; if(!Array
     presoSienta:async()=>{ if(!sv) return; if(walk){ await walk; walk=null; } sv.base='sit'; sv.at=T; } }; }}; }
 // rec: registro de ranura con el que se retoma (para no repetir combates ya ganados en ese tramo)
 /* fix27 M4 · guardados: alias de tramos renombrados (Arco II: 'viejo':'nuevo') y tramo desconocido sin volver al prólogo en silencio */
-const CPALIAS={c6_avance:'c6_puerta',c6_fin_t2:'c6_lamar',c6_fin:'c7_titulo',c7_fin_t1:'c7_entrega',c7_fin_t2:'c7_plazas',c7_avance:'c8_titulo',c8_avance:'c9_titulo',c9_avance:'c10_titulo'}; // v30/v31: el fin de cada tramo de una versión sigue en el tramo siguiente
+const CPALIAS={c6_avance:'c6_puerta',c6_fin_t2:'c6_lamar',c6_fin:'c7_titulo',c7_fin_t1:'c7_entrega',c7_fin_t2:'c7_plazas',c7_avance:'c8_titulo',c8_avance:'c9_titulo',c9_avance:'c10_titulo',c10_avance:'c11_titulo'}; // v30/v31: el fin de cada tramo de una versión sigue en el tramo siguiente
 function cpOk(cp){ if(ORDER.includes(cp)) return cp; const a=CPALIAS[cp]; return (a&&ORDER.includes(a))?a:null; }
 function lastValid(skip){ let b=null; SLOTS.forEach(id=>{ if(id===skip) return; const r=SAVES.read(id); if(!r||!cpOk(r.cp)||['prologo','titulo'].includes(r.cp)) return; if(!b||(r.ts||0)>(b.rec.ts||0)) b={id,rec:r}; }); return b; }
 async function badSave(id,rec){ SAVES.block=true; hideDialog(); if(id==='auto'&&rec) try{ store.set('slot_auto_aparte',rec); }catch(e){} /* el autoguardado de tramo desconocido queda aparte antes de que otro lo pise */ try{ await fadeTo(0,200); }catch(e){}
@@ -36701,7 +37429,7 @@ window.__LDC={get G(){return G},
   basDbg:()=>{ const S=WORLD._i.S; return {fade:fade.a,ft:fade.target,world:scene===S,goal:!!S.goal,res:!!S.goalRes,busy:S.busy,z:S.Z&&S.Z.id,p:S.P&&[S.P.x|0,S.P.y|0]}; },
   zoneDump:()=>ZONES.ids.map(id=>{ const Z=ZONES[id]; if(!Z||Z.kind==='global') return null; return {id,n:Z.name,w:Z.w,h:Z.h,need:typeof Z.need==='string'?Z.need:null,props:(Z.props||[]).map(p=>[p.id,p.kind,p.x|0,p.y|0]),marks:Object.keys(Z.marks||{}).map(k=>[k,Z.marks[k].x|0,Z.marks[k].y|0])}; }).filter(Boolean),
   okPos:(z,x,y)=>{ try{ const Z=ZONES[z]; return WORLD._i.okPos(Z,x,y); }catch(e){ return 'err '+e.message; } },
-  icoDump:()=>{ const IC=ICX(); return Object.keys(EQUIP.items).map(k=>{ const d=EQUIP.items[k]; return [k,d.slot,d.kind||'',(MENUTXT.equip[k]||{}).name||k,!!(IC&&IC.hasPng(k)),d.price||0,JSON.stringify(d.stats||{})]; }); }, eqDump:()=>({items:Object.keys(EQUIP.items).filter(k=>/arma/.test(EQUIP.items[k].slot)).map(k=>{ const d=EQUIP.items[k]; return [k,d.slot,d.kind,(d.who||[]).join(','),JSON.stringify(d.stats),d.price,d.source,(MENUTXT.equip[k]||{}).name]; }),start:Object.keys(EQUIP.start).map(id=>[id,JSON.stringify(EQUIP.start[id])])}),
+  startDump:()=>Object.keys(EQUIP.start).map(id=>{ const a=EQUIP.start[id]||{}; const w=EQUIP.items[a.arma]||{}, r=EQUIP.items[a.armadura]||{}; return [id,w.kind||'',r.kind||'',(CHAR[id]||{}).row||'',!!(CHAR[id]||{}).ranged]; }), icoDump:()=>{ const IC=ICX(); return Object.keys(EQUIP.items).map(k=>{ const d=EQUIP.items[k]; return [k,d.slot,d.kind||'',(MENUTXT.equip[k]||{}).name||k,!!(IC&&IC.hasPng(k)),d.price||0,JSON.stringify(d.stats||{})]; }); }, eqDump:()=>({items:Object.keys(EQUIP.items).filter(k=>/arma/.test(EQUIP.items[k].slot)).map(k=>{ const d=EQUIP.items[k]; return [k,d.slot,d.kind,(d.who||[]).join(','),JSON.stringify(d.stats),d.price,d.source,(MENUTXT.equip[k]||{}).name]; }),start:Object.keys(EQUIP.start).map(id=>[id,JSON.stringify(EQUIP.start[id])])}),
   basMove:(x,y)=>{ const S=WORLD._i.S; S.P.x=x; S.P.y=y; (S.F||[]).forEach((f,i)=>{ f.x=x-16-i*12; f.y=y+6; }); try{ WORLD._i.updCam(true); }catch(e){} return [S.cam&&S.cam.x,S.cam&&S.cam.y]; },
   basTest:async(cp,chap)=>{ newGame(); try{ clearMenu(); }catch(e){} hideDialog(); G.cp=cp||'c7_feria'; G.chap=chap||7; return true; }, // v53: Bastión en pruebas
   worldTest:async(z,x,y)=>{ newGame(); G.cp='c2_sauces'; await WORLD.enter(WORLD.zid(z),{x,y,face:1}); setScene(WORLD.scene); return WORLD.scene.Z&&WORLD.scene.Z.id; }, seamTest:async(name,at)=>{ window.__st=await WORLD.sceneIn(name,{at}); return !!window.__st; }, seamBack:()=>WORLD.back(window.__st), seamPlay:(name)=>playScene(name,{get:window.__st.get,hooks:new Proxy({},{get:(o,k)=>k==='valdrisVisible'?(async()=>{ ENV.flags.valdris=true; }):(async()=>{})}),noAff:true}), // v51: probar escenas sin cortes
