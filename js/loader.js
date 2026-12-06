@@ -100,7 +100,8 @@
       atlasIdx.sheets.forEach(function(f){ delete URLS[dir+f]; }); atlasIdx=null; } // una sola copia de cada cadena (la de LDC_BAKED)
     box.parentNode&&box.parentNode.removeChild(box);
     // cada etapa como un <script> aparte de v22: un error en una no frena a la siguiente y queda reportado como error sin atrapar
-    G.stages.forEach(function(st){ try{ st(); }catch(e){ if(typeof window.reportError==='function') window.reportError(e); else setTimeout(function(){ throw e; }); } });
+    // v64: también corren las etapas que se suman mientras corre otra (LDC_GAME.stages.push desde un módulo: charlas y libro del Bastión de los Caps. 11 y 12, arte de reclutas)
+    for(var si=0;si<G.stages.length;si++){ var st=G.stages[si]; try{ st(); }catch(e){ (function(e){ if(typeof window.reportError==='function') window.reportError(e); else setTimeout(function(){ throw e; }); })(e); } }
     G.stages.length=0; }
 
   run();
