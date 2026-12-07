@@ -19,11 +19,11 @@
 
   // ---------- pantalla de carga (estilos propios en línea: no toca el CSS del juego) ----------
   var box=document.createElement('div'); box.id='ldcLoad'; box.setAttribute('role','status'); box.setAttribute('aria-live','polite');
-  box.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 0%,#151a28 0%,#0a0c12 70%);color:#eef2fa;font-family:"Marcellus SC",Georgia,serif;text-align:center;padding:16px';
-  box.innerHTML='<div style="font-size:clamp(22px,5vw,34px);color:#d8b25a;letter-spacing:.06em">Las Doce Coronas</div>'+
+  box.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 0%,#151a28 0%,#0a0c12 70%);color:#eef2fa;font-family:"Pixelify Sans",Georgia,serif;text-align:center;padding:16px';
+  box.innerHTML='<div style="font-family:\'Jacquarda Bastarda 9\',\'Pixelify Sans\',serif;font-size:clamp(26px,6.5vw,52px);color:#f2d58e;text-shadow:0 3px 0 #3a2410;letter-spacing:.02em">Las Doce Coronas</div>'+
     '<div style="width:min(320px,80vw);height:8px;border:1px solid #d8b25a;border-radius:6px;overflow:hidden;background:#0c1222"><div id="ldcBar" style="height:100%;width:0;background:linear-gradient(90deg,#9a7a32,#ffd77a);transition:width .15s"></div></div>'+
-    '<div id="ldcMsg" style="font-family:Alegreya,Georgia,serif;font-size:15px;color:#a9b3c8">Preparando el arte…</div>'+
-    '<div id="ldcErr" style="display:none;max-width:min(520px,92vw);font-family:Alegreya,Georgia,serif;font-size:14px;color:#f0c8c8"></div>'+
+    '<div id="ldcMsg" style="font-family:Pixelify Sans,Georgia,serif;font-size:15px;color:#a9b3c8">Preparando el arte…</div>'+
+    '<div id="ldcErr" style="display:none;max-width:min(520px,92vw);font-family:Pixelify Sans,Georgia,serif;font-size:14px;color:#f0c8c8"></div>'+
     '<button id="ldcRetry" type="button" style="display:none;font:inherit;font-size:15px;padding:8px 18px;border-radius:6px;border:1px solid #d8b25a;background:#1c2438;color:#ffd77a;cursor:pointer">Reintentar</button>';
   (document.body||document.documentElement).appendChild(box);
   var $=function(id){ return document.getElementById(id); };
