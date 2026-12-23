@@ -1104,6 +1104,15 @@ body.land.battle #toast.tut{top:17%;bottom:auto;max-width:80%;font-size:12px}
 body.battle:not(.wide):not(.land) #toast.tut{font-size:12px;padding:4px 12px;top:4px}
 body.wide:not(.land) #hud[data-n="6"]{width:min(63%,760px);gap:5px}
 body.wide:not(.land) #hud[data-n="6"] .pc{padding-left:7px;padding-right:7px}body.wide:not(.land) #hud[data-n="6"] .pc-r strong{font-size:16px}
+/* v105 · celular acostado: entran los seis del grupo y no se cortan los números */
+body.land .pc-r{min-width:0}body.land .pc-r strong{font-size:13px;letter-spacing:-.02em}
+body.land #hud[data-n="6"]{gap:3px}body.land #hud[data-n="6"] .pc{padding:3px 6px 4px;gap:1px 6px}
+body.land .pc{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}
+body.land .cmdh{grid-template-columns:auto minmax(0,1fr);gap:6px;padding:5px 6px}body.land .cmdh-p{width:34px;height:34px}body.land .cmdh-p canvas{width:32px!important;height:32px!important}
+body.land .cmdh-b{grid-template-columns:15px minmax(0,1fr) auto;gap:3px}body.land .cmdh-imp{grid-template-columns:auto repeat(3,minmax(0,1fr))}body.land .cmdh-n b{font-size:14px}
+body.land #hud[data-n="6"] .pc-h b{font-size:11.5px;line-height:1.1}body.land #hud[data-n="6"] .pc-h span{font-size:9.5px;line-height:1.1}
+body.land #hud[data-n="6"] .pc-r{line-height:1.1}body.land #hud[data-n="6"] .pc-r strong{font-size:12px;line-height:1.1}
+body.land #hud[data-n="6"] .bar{height:3px}body.land #hud[data-n="6"] .impb i{height:3px}body.land #hud[data-n="6"] .chips:empty{display:none}
 </style>
 </head>
 <body>
