@@ -1075,6 +1075,10 @@ body.land .cmdh-n small{display:none}
 body.wide #menuBox.ttl{bottom:4%;width:min(44%,400px)}
 body.land #menuBox.ttl{bottom:2%}
 body.land #menuBox.ttl .mi{min-height:26px;font-size:15px}
+/* v132: el título tiene hasta siete renglones; en pantalla ancha van en dos columnas para que no tapen el logo */
+#menuBox.ttl .mi .ml{white-space:nowrap!important}
+body.wide #menuBox.ttl:has(.mi:nth-child(6)){width:min(74%,600px)}
+body.wide #menuBox.ttl:has(.mi:nth-child(6)) #menu{display:grid;grid-template-columns:1fr 1fr;justify-items:center}
 body:not(.wide) #menuBox.ttl{padding-top:6px}
 @keyframes ttlIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes ttlCur{0%{transform:translateX(0)}100%{transform:translateX(-3px)}}
