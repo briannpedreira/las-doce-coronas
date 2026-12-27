@@ -722,7 +722,7 @@ body.wide .pz-head.many .pz-x{padding:0 10px}
 body.fsfake header.topbar{display:none}
 /* v44: arriba (no abajo a la derecha, donde va la cinta de la acción del botón A). En vertical, arriba a la derecha (el minimapa y el farol están en el hueco de abajo);
    en horizontal, arriba al centro (arriba a la derecha va el minimapa del juego) */
-body.fsfake .fsx{display:block;position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;bottom:auto;z-index:50;min-height:28px;padding:3px 10px;opacity:.72;font-size:12px}
+body.fsfake .fsx{display:block;position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);right:4px;bottom:auto;z-index:50;min-height:32px;min-width:36px;padding:3px 8px;opacity:.6;font-size:13px} /* v133: solo la cruz; el cartel largo tapaba la escena */
 @media (orientation:landscape){ body.fsfake .fsx{right:auto;left:50%;transform:translateX(-50%)} }
 body:not(.wide) .op-grid{grid-template-columns:1fr}
 body:not(.wide) .sv-grid{grid-template-columns:1fr}
