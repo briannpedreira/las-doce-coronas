@@ -17,6 +17,15 @@
   var CONC=4, TRIES=3, TIMEOUT=90000;
   var URLS=Object.create(null), atlasIdx=null;
 
+  // v145: los PNG sueltos viajan en WebP sin pérdida (mismos píxeles, la mitad del peso). El juego los sigue llamando «x.png»:
+  // acá se cambia la ruta en el único lugar por el que pasan todas, el src de las imágenes. Lista: LDC_GAME.wp (tools/webp.py).
+  // En el artefacto de Claude viajan así sólo las que más pesan (LDC_GAME.wpa).
+  var WEB=/(^|\.)github\.io$|^(localhost|127\.0\.0\.1)$/.test(location.hostname), WP=Object.create(null); (String(G&&G.wpa||'')+'|'+(WEB&&G&&G.wp||'')).split('|').forEach(function(k){ if(k) WP['art/'+k+'.png']='art/'+k+'.webp'; });
+  function ruta(p){ if(typeof p!=='string'||p.slice(0,4)!=='art/') return p; var i=p.indexOf('?'), b=i<0?p:p.slice(0,i), w=WP[b]; return w?w+(i<0?'':p.slice(i)):p; }
+  window.LDC_RUTA=ruta;
+  (function(){ var pr=window.HTMLImageElement&&HTMLImageElement.prototype, d=pr&&Object.getOwnPropertyDescriptor(pr,'src'); if(!d||!d.set||!d.configurable) return;
+    Object.defineProperty(pr,'src',{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){ d.set.call(this,ruta(v)); }}); })();
+
   // ---------- pantalla de carga (estilos propios en línea: no toca el CSS del juego) ----------
   var box=document.createElement('div'); box.id='ldcLoad'; box.setAttribute('role','status'); box.setAttribute('aria-live','polite');
   box.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 0%,#151a28 0%,#0a0c12 70%);color:#eef2fa;font-family:"LDC Cronica",Georgia,serif;text-align:center;padding:16px';
@@ -50,7 +59,7 @@
     im.onload=function(){ clearTimeout(t); if(im.naturalWidth) res(im); else rej(new Error('imagen vacía')); }; im.onerror=function(){ clearTimeout(t); rej(new Error('no se pudo leer')); };
     im.src=k>1?p+(p.indexOf('?')<0?'?':'&')+'r='+k:p; }); }
   function one(a){ if(URLS[a.p]!=null) return Promise.resolve(); var k=0;
-    var job=ATL[a.p]?retry(function(){ return get(a.p,'buf'); },TRIES).then(function(buf){ return toDataUri(buf,a.t); })
+    var job=ATL[a.p]?retry(function(){ return get(ruta(a.p),'buf'); },TRIES).then(function(buf){ return toDataUri(buf,ruta(a.p)===a.p?a.t:'image/webp'); })
                     :retry(function(){ return img(a.p,++k); },TRIES).then(function(im){ PRE[a.p]=im; CRIT[a.p]=1; return a.p; });
     return job.then(function(u){ URLS[a.p]=u; done+=a.n||1; prog(); },
       function(e){ throw new Error(a.p+' ('+(e&&e.name==='AbortError'?'tiempo agotado':(e&&e.message)||e)+')'); }); }
