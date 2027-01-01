@@ -46,6 +46,7 @@
   var PRE=window.LDC_PRE=Object.create(null), CRIT=window.LDC_CRIT=Object.create(null), ATL=Object.create(null);
   (G.atlasFiles||[]).forEach(function(a){ ATL[a.p]=1; });
   var LAZY=Object.create(null); (G.assets||[]).forEach(function(a){ if(a.lazy) LAZY[a.p]=1; });
+  Object.keys(G.paq||{}).forEach(function(h){ Object.keys(G.paq[h]).forEach(function(r){ LAZY[r]=1; }); }); // v153: lo empaquetado también se encuentra por su nombre (el archivo suelto no viaja en el artifact ni en la app sin internet)
   var list=(G.assets||[]).filter(function(a){ return !a.lazy; }).concat(G.atlasFiles||[]);
   var total=1, done=0; list.forEach(function(a){ total+=a.n||1; });
   function prog(){ var p=Math.min(100,Math.round(done*100/total)); $('ldcBar').style.width=p+'%'; $('ldcMsg').textContent='Cargando arte… '+p+' %'; }
